@@ -1,0 +1,201 @@
+.root {
+    -bleu: #2b7de9;
+    -bleu-fonce: #1f63c4;
+    -bleu-clair: #5aa9f0;
+    -texte: #1d2433;
+    -sourdine: #55607a;
+    -vert: #2fb67c;
+    -rouge: #e5484d;
+    -fx-font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    -fx-font-size: 14px;
+    -fx-base: #eef4fc;
+    -fx-accent: #2b7de9;
+    -fx-focus-color: #2b7de9;
+    -fx-faint-focus-color: transparent;
+}
+
+.label { -fx-text-fill: -texte; }
+
+.titre-etape { -fx-font-size: 26px; -fx-font-weight: bold; }
+.titre-moyen { -fx-font-size: 24px; -fx-font-weight: bold; }
+.titre-vide { -fx-font-size: 26px; -fx-font-weight: bold; }
+.nom { -fx-font-size: 15px; -fx-font-weight: bold; }
+.sous-titre { -fx-font-size: 14px; -fx-text-fill: -sourdine; }
+.mention { -fx-font-size: 13px; -fx-text-fill: -sourdine; }
+.erreur { -fx-text-fill: -rouge; -fx-font-weight: bold; }
+
+/* Verre : panneaux blancs semi-transparents posés sur le ciel */
+.carte, .volet-formulaire {
+    -fx-background-color: rgba(255, 255, 255, 0.62);
+    -fx-background-radius: 26;
+    -fx-border-color: rgba(255, 255, 255, 0.85);
+    -fx-border-radius: 26;
+    -fx-border-width: 1;
+    -fx-effect: dropshadow(gaussian, rgba(29, 60, 110, 0.20), 40, 0, 0, 14);
+}
+.carte { -fx-padding: 34 36 28 36; }
+
+/* Connexion */
+.volet-marque {
+    -fx-background-color: linear-gradient(from 0% 0% to 100% 100%, #5aa9f0 0%, #2b7de9 55%, #1f63c4 100%);
+    -fx-background-radius: 26;
+    -fx-padding: 40;
+    -fx-effect: dropshadow(gaussian, rgba(29, 60, 110, 0.25), 40, 0, 0, 14);
+}
+.volet-formulaire { -fx-padding: 40 56; }
+.marque { -fx-text-fill: white; -fx-font-size: 26px; -fx-font-weight: bold; }
+.accroche { -fx-text-fill: white; -fx-font-size: 30px; -fx-font-weight: bold; }
+.accroche-sous { -fx-text-fill: rgba(255, 255, 255, 0.88); -fx-font-size: 14px; }
+
+.text-field, .password-field, .combo-box {
+    -fx-background-color: rgba(255, 255, 255, 0.85);
+    -fx-background-radius: 999;
+    -fx-background-insets: 0;
+    -fx-border-color: transparent;
+    -fx-border-radius: 999;
+    -fx-border-width: 1.5;
+    -fx-padding: 10 16;
+    -fx-text-fill: -texte;
+    -fx-prompt-text-fill: #7a849b;
+}
+.combo-box { -fx-padding: 4 8; }
+.text-field:focused, .password-field:focused, .combo-box:focused, .combo-box:showing { -fx-border-color: -bleu; }
+.combo-box .list-cell { -fx-background-color: transparent; -fx-text-fill: -texte; }
+.combo-box-popup .list-view { -fx-background-radius: 14; }
+.combo-box-popup .list-view .list-cell:filled:hover,
+.combo-box-popup .list-view .list-cell:filled:selected { -fx-background-color: #dcebff; -fx-text-fill: -texte; }
+
+
+.button, .toggle-button {
+    -fx-background-radius: 999;
+    -fx-border-radius: 999;
+    -fx-background-insets: 0;
+    -fx-padding: 10 22;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+.bouton-principal { -fx-background-color: linear-gradient(to right, #3b8ff0, #2b7de9); -fx-text-fill: white; }
+.bouton-principal:hover { -fx-background-color: -bleu-fonce; }
+.bouton-principal:disabled { -fx-opacity: 0.6; }
+.bouton-secondaire { -fx-background-color: rgba(255, 255, 255, 0.85); -fx-text-fill: -bleu-fonce; }
+.bouton-secondaire:hover { -fx-background-color: white; }
+.bouton-danger { -fx-background-color: rgba(255, 255, 255, 0.85); -fx-text-fill: -rouge; }
+.bouton-danger:hover { -fx-background-color: white; }
+.bouton-raccrocher { -fx-background-color: -rouge; -fx-text-fill: white; }
+.bouton-raccrocher:hover { -fx-background-color: #c93a3f; }
+
+.progress-indicator { -fx-progress-color: -bleu; }
+
+.hyperlink { -fx-text-fill: -bleu-fonce; -fx-border-color: transparent; -fx-padding: 2 0; -fx-underline: false; }
+.hyperlink:hover { -fx-underline: true; }
+.hyperlink:visited { -fx-text-fill: -bleu-fonce; }
+
+
+/* Fenêtre principale : deux panneaux de verre sur le ciel */
+.ecran-principal { -fx-padding: 12; }
+.barre-laterale {
+    -fx-background-color: rgba(255, 255, 255, 0.55);
+    -fx-background-radius: 22;
+    -fx-effect: dropshadow(gaussian, rgba(29, 60, 110, 0.16), 30, 0, 0, 10);
+}
+.panneau-principal { -fx-background-color: rgba(255, 255, 255, 0.28); -fx-background-radius: 22; }
+.profil { -fx-padding: 16 18 8 18; }
+.statut-en-ligne { -fx-font-size: 12px; -fx-text-fill: -vert; }
+.zone-recherche { -fx-padding: 6 14 2 14; }
+.champ-recherche { -fx-background-color: rgba(255, 255, 255, 0.8); }
+.section { -fx-font-size: 12px; -fx-text-fill: -bleu-fonce; -fx-font-weight: bold; -fx-padding: 12 20 6 20; }
+
+.list-view { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0 8; -fx-border-width: 0; }
+.list-view:focused { -fx-background-color: transparent; }
+.list-view .scroll-bar { -fx-opacity: 0.3; }
+.list-cell { -fx-background-color: transparent; -fx-padding: 9 10; }
+.list-cell:filled:hover { -fx-background-color: rgba(255, 255, 255, 0.5); -fx-background-radius: 16; }
+.list-cell:filled:selected, .list-cell:filled:selected:hover {
+    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-background-radius: 16;
+}
+.apercu { -fx-font-size: 12px; -fx-text-fill: -sourdine; }
+.point-presence { -fx-fill: #38c98a; -fx-stroke: white; -fx-stroke-width: 2; }
+.badge {
+    -fx-background-color: -bleu;
+    -fx-background-radius: 999;
+    -fx-text-fill: white;
+    -fx-padding: 1 7;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.heure-contact { -fx-font-size: 11px; -fx-text-fill: -sourdine; }
+.heure-non-lu { -fx-text-fill: -bleu; -fx-font-weight: bold; }
+.apercu-ecrit { -fx-text-fill: -bleu; -fx-font-style: italic; }
+.pied { -fx-padding: 10 20 16 20; }
+
+.carte-vide { -fx-padding: 22 26; }
+
+.entete-chat {
+    -fx-padding: 14 18;
+    -fx-background-color: rgba(255, 255, 255, 0.45);
+    -fx-background-radius: 22 22 0 0;
+}
+.presence-ecrit { -fx-text-fill: -bleu; -fx-font-weight: bold; }
+.scroll-pane, .scroll-pane > .viewport { -fx-background-color: transparent; -fx-background-insets: 0; }
+.scroll-pane { -fx-padding: 0; }
+.scroll-pane .scroll-bar { -fx-opacity: 0.4; }
+.messages { -fx-padding: 18 40; -fx-background-color: transparent; }
+.bulle { -fx-padding: 8 12 6 12; -fx-background-radius: 18; }
+.debut-moi { -fx-background-radius: 18 4 18 18; }
+.debut-autre { -fx-background-radius: 4 18 18 18; }
+.pointe-moi, .pointe-autre { -fx-fill: transparent; }
+.bulle-moi { -fx-background-color: linear-gradient(to bottom right, #4a9bf2, #2b7de9); }
+.bulle-moi .texte-bulle { -fx-text-fill: white; }
+.bulle-moi .meta { -fx-text-fill: #d6e8ff; }
+.bulle-moi .meta-lu { -fx-text-fill: white; }
+.bulle-echec { -fx-background-color: -rouge; }
+.bulle-echec .meta { -fx-text-fill: white; }
+.bulle-autre { -fx-background-color: rgba(255, 255, 255, 0.88); }
+.bulle-ecriture { -fx-padding: 12 14; }
+.point-ecriture { -fx-fill: #7a849b; }
+.texte-bulle { -fx-font-size: 14px; }
+.meta { -fx-font-size: 11px; -fx-text-fill: -sourdine; }
+.coches { -fx-font-weight: bold; }
+.separateur-date {
+    -fx-background-color: rgba(255, 255, 255, 0.75);
+    -fx-background-radius: 999;
+    -fx-padding: 4 12;
+    -fx-text-fill: -sourdine;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.saisie { -fx-padding: 14 18; }
+
+/* Appel entrant */
+.ecran-appel-entrant { -fx-padding: 0; }
+.etat-sonnerie { -fx-font-size: 13px; -fx-text-fill: -bleu; -fx-font-weight: bold; }
+.onde-appel { -fx-fill: rgba(43, 125, 233, 0.22); -fx-stroke: #5aa9f0; -fx-stroke-width: 2; }
+
+/* Appel en cours */
+.appel { -fx-background-color: linear-gradient(to bottom right, #0f1d33, #1f3f73); }
+.infos-appel { -fx-background-color: rgba(15, 29, 51, 0.65); -fx-background-radius: 16; -fx-padding: 10 16; }
+.nom-appel { -fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: bold; }
+.etat-appel { -fx-text-fill: #b9d4f7; -fx-font-size: 13px; }
+.titre-appel { -fx-text-fill: white; -fx-font-size: 28px; -fx-font-weight: bold; }
+.mention-appel { -fx-text-fill: #b9d4f7; -fx-font-size: 13px; }
+.cadre-local {
+    -fx-border-color: rgba(255, 255, 255, 0.85);
+    -fx-border-width: 2;
+    -fx-border-radius: 14;
+    -fx-background-radius: 14;
+    -fx-background-color: transparent;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.4), 20, 0, 0, 6);
+}
+.commandes { -fx-background-color: rgba(15, 29, 51, 0.72); -fx-background-radius: 999; -fx-padding: 8; }
+.commande { -fx-background-color: rgba(255, 255, 255, 0.14); -fx-text-fill: white; }
+.commande:hover { -fx-background-color: rgba(255, 255, 255, 0.26); }
+.commande:selected { -fx-background-color: white; -fx-text-fill: -texte; }
+
+.information {
+    -fx-background-color: rgba(29, 36, 51, 0.92);
+    -fx-background-radius: 999;
+    -fx-text-fill: white;
+    -fx-padding: 10 20;
+}
+.sans-image { -fx-text-fill: white; -fx-font-size: 18px; -fx-background-color: rgba(0, 0, 0, 0.55); -fx-background-radius: 18; -fx-padding: 10 18; }

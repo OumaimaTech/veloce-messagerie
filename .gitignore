@@ -1,0 +1,16 @@
+target/
+**/target/
+.idea/
+*.iml
+.vscode/
+.apt_generated/
+*.log
+logs/
+hs_err_pid*
+*.cer
+out/
+*.db
+*.db-*
+tls-v1/
+
+.DS_Store

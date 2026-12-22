@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="1 - Serveur" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="ma.ensi.messagerie.serveur.ServeurMain" />
+    <option name="VM_PARAMETERS" value="--enable-native-access=ALL-UNNAMED" />
+    <module name="serveur" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

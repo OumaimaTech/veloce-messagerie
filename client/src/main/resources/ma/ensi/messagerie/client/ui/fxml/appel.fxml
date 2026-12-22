@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.canvas.Canvas?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ToggleButton?>
+<?import javafx.scene.image.ImageView?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+
+<StackPane fx:id="racine" styleClass="appel" xmlns="http://javafx.com/javafx/21"
+           xmlns:fx="http://javafx.com/fxml/1"
+           fx:controller="ma.ensi.messagerie.client.ui.controleur.AppelControleur">
+    <StackPane fx:id="zoneVideo" minWidth="0" minHeight="0">
+        <Canvas fx:id="videoDistante" width="320" height="240"/>
+        <Label fx:id="sansImage" text="caméra coupée" styleClass="sans-image" visible="false"/>
+    </StackPane>
+
+    <VBox fx:id="zoneAudio" alignment="CENTER" spacing="14" visible="false">
+        <ImageView fx:id="avatar" fitWidth="160" fitHeight="160"/>
+        <Label fx:id="nomAudio" styleClass="titre-appel"/>
+        <Label fx:id="mentionAppel" text="appel audio" styleClass="mention-appel"/>
+    </VBox>
+
+    <VBox styleClass="infos-appel" spacing="2" maxWidth="-Infinity" maxHeight="-Infinity"
+          StackPane.alignment="TOP_LEFT">
+        <StackPane.margin><Insets top="18" left="18"/></StackPane.margin>
+        <Label fx:id="nom" styleClass="nom-appel"/>
+        <Label fx:id="etat" styleClass="etat-appel"/>
+    </VBox>
+
+    <StackPane fx:id="cadreLocal" styleClass="cadre-local" maxWidth="-Infinity" maxHeight="-Infinity"
+               StackPane.alignment="TOP_RIGHT">
+        <StackPane.margin><Insets top="18" right="18"/></StackPane.margin>
+        <Canvas fx:id="videoLocale" width="192" height="144"/>
+    </StackPane>
+
+    <HBox styleClass="commandes" spacing="10" alignment="CENTER" maxWidth="-Infinity" maxHeight="-Infinity"
+          StackPane.alignment="BOTTOM_CENTER">
+        <StackPane.margin><Insets bottom="22"/></StackPane.margin>
+        <ToggleButton fx:id="boutonMicro" text="Micro" styleClass="commande" onAction="#basculerMicro"/>
+        <ToggleButton fx:id="boutonCamera" text="Caméra" styleClass="commande" onAction="#basculerCamera"/>
+        <Button text="Raccrocher" styleClass="bouton-raccrocher" onAction="#raccrocher"/>
+    </HBox>
+</StackPane>
