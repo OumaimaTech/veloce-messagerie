@@ -94,7 +94,7 @@ Projet réalisé à cinq, dans le cadre du cycle d'ingénieur à l'ENSI.
 
 | Membre | Partie |
 |---|---|
-| Oumaima Ettalhi | Interface JavaFX |
+| **Oumaima Ettalhi** | Cheffe de projet, développement principal de la V2, interface JavaFX |
 | Ahlam | Réseau, sessions et sécurité |
 | Loubna Mekkaoui | Messages, groupes et base de données |
 | Akram Belhaj | Audio et gestion des appels |
