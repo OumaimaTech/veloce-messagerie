@@ -12,25 +12,39 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.StackPane?>
 <?import javafx.scene.layout.VBox?>
+<?import ma.ensi.messagerie.client.ui.composant.SaisieMessage?>
 
 <StackPane fx:id="racine" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
            fx:controller="ma.ensi.messagerie.client.ui.controleur.PrincipalControleur">
 <BorderPane styleClass="ecran-principal">
     <left>
-        <VBox styleClass="barre-laterale" prefWidth="320">
+        <VBox styleClass="barre-laterale" prefWidth="370" minWidth="370">
             <HBox styleClass="profil" spacing="12" alignment="CENTER_LEFT">
-                <ImageView fx:id="avatarMoi" fitWidth="40" fitHeight="40"/>
-                <VBox spacing="1">
+                <ImageView fx:id="avatarMoi" fitWidth="40" fitHeight="40" onMouseClicked="#changerPhoto" styleClass="cliquable"/>
+                <VBox spacing="1" HBox.hgrow="ALWAYS">
                     <Label fx:id="nomMoi" styleClass="nom"/>
                     <Label text="en ligne" styleClass="statut-en-ligne"/>
                 </VBox>
+                <Button fx:id="boutonMenu" text="＋" styleClass="bouton-icone" onAction="#ouvrirMenu"/>
             </HBox>
             <HBox styleClass="zone-recherche">
                 <TextField fx:id="recherche" promptText="Rechercher ou démarrer une discussion" HBox.hgrow="ALWAYS"
                            styleClass="champ-recherche"/>
             </HBox>
+            <HBox fx:id="filtres" styleClass="filtres" spacing="4"/>
+            <HBox fx:id="barreSelection" styleClass="barre-selection" spacing="4" alignment="CENTER_LEFT">
+                <Label fx:id="nombreSelection" HBox.hgrow="ALWAYS" maxWidth="Infinity" minWidth="-Infinity"/>
+                <Button text="Archiver" styleClass="filtre" onAction="#archiverSelection"/>
+                <Button text="Lu" styleClass="filtre" onAction="#lireSelection"/>
+                <Button text="Supprimer" styleClass="filtre, filtre-danger" onAction="#supprimerSelection"/>
+                <Button text="✕" styleClass="filtre" onAction="#annulerSelection"/>
+            </HBox>
             <Label fx:id="compteur" styleClass="section"/>
             <ListView fx:id="listeContacts" VBox.vgrow="ALWAYS"/>
+            <VBox fx:id="zoneResultats">
+                <Label text="Messages trouvés" styleClass="section"/>
+                <ListView fx:id="resultats" prefHeight="230"/>
+            </VBox>
             <VBox styleClass="pied" spacing="2">
                 <Hyperlink fx:id="lienSimuler" text="Simuler un appel entrant" onAction="#simulerAppel"/>
                 <Hyperlink text="Se déconnecter" onAction="#deconnecter"/>
@@ -50,15 +64,19 @@
             </VBox>
             <BorderPane fx:id="chat" visible="false">
                 <top>
+                    <VBox>
                     <HBox styleClass="entete-chat" spacing="12" alignment="CENTER_LEFT">
                         <ImageView fx:id="avatarContact" fitWidth="40" fitHeight="40"/>
-                        <VBox spacing="1" HBox.hgrow="ALWAYS">
+                        <VBox spacing="1" HBox.hgrow="ALWAYS" onMouseClicked="#cliquerEntete" minWidth="0">
                             <Label fx:id="nomContact" styleClass="nom"/>
                             <Label fx:id="presenceContact" styleClass="mention"/>
                         </VBox>
-                        <Button text="Appel audio" styleClass="bouton-secondaire" onAction="#appelAudio"/>
-                        <Button text="Appel vidéo" styleClass="bouton-principal" onAction="#appelVideo"/>
+                        <Button fx:id="boutonAudio" text="Appel audio" minWidth="-Infinity" styleClass="bouton-secondaire" onAction="#appelAudio"/>
+                        <Button fx:id="boutonVideo" text="Appel vidéo" minWidth="-Infinity" styleClass="bouton-principal" onAction="#appelVideo"/>
+                        <Button fx:id="boutonDiscussion" text="•••" minWidth="-Infinity" styleClass="bouton-icone" onAction="#ouvrirMenuDiscussion"/>
                     </HBox>
+                    <Label fx:id="bandeauEpingle" styleClass="bandeau-epingle" maxWidth="Infinity" visible="false" managed="false" onMouseClicked="#montrerEpingle"/>
+                    </VBox>
                 </top>
                 <center>
                     <StackPane fx:id="fondMessages">
@@ -68,11 +86,7 @@
                     </StackPane>
                 </center>
                 <bottom>
-                    <HBox styleClass="saisie" spacing="10" alignment="CENTER_LEFT">
-                        <TextField fx:id="champMessage" promptText="Écris un message" HBox.hgrow="ALWAYS"
-                                   onAction="#envoyer"/>
-                        <Button text="Envoyer" styleClass="bouton-principal" onAction="#envoyer"/>
-                    </HBox>
+                    <SaisieMessage fx:id="saisie"/>
                 </bottom>
             </BorderPane>
         </StackPane>
@@ -80,6 +94,6 @@
 </BorderPane>
 <Label fx:id="information" styleClass="information" visible="false" maxWidth="-Infinity"
        StackPane.alignment="BOTTOM_CENTER">
-    <StackPane.margin><Insets left="320" bottom="92"/></StackPane.margin>
+    <StackPane.margin><Insets left="370" bottom="92"/></StackPane.margin>
 </Label>
 </StackPane>

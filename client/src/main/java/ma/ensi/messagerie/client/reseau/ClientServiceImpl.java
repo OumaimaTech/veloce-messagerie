@@ -1,5 +1,9 @@
 package ma.ensi.messagerie.client.reseau;
 
+import ma.ensi.messagerie.commun.protocole.Commande;
+import ma.ensi.messagerie.commun.protocole.ConstantesProtocole;
+import ma.ensi.messagerie.commun.protocole.DonneesMessage;
+import ma.ensi.messagerie.commun.protocole.ResumeConversation;
 import ma.ensi.messagerie.commun.media.CanalMedia;
 import ma.ensi.messagerie.commun.protocole.DonneesMessage;
 import ma.ensi.messagerie.commun.protocole.CodeErreur;
@@ -423,7 +427,7 @@ public class ClientServiceImpl implements ClientService {
     }
 
     @Override
-    public void envoyerMessage(String destinataire, String contenu) throws ServiceClientException {
+    public DonneesMessage envoyerMessage(String destinataire, String contenu) throws ServiceClientException {
         verifierAuthentifie();
         final String destinataireNormalise;
         try {
@@ -435,6 +439,10 @@ public class ClientServiceImpl implements ClientService {
         }
         Reponse reponse = executer(Requete.envoyerMessage(prochainId(), destinataireNormalise, contenu));
         verifierSucces(reponse);
+        if (reponse.donneesMessage() == null) {
+            throw new ServiceClientException(CodeErreur.ERREUR_INTERNE, "Reponse du serveur incomplete");
+        }
+        return reponse.donneesMessage();
     }
 
     @Override
@@ -445,6 +453,53 @@ public class ClientServiceImpl implements ClientService {
         }
         Reponse reponse = executer(Requete.marquerLu(prochainId(), idMessage));
         verifierSucces(reponse);
+    }
+
+    @Override
+    public void supprimerMessage(long idMessage) throws ServiceClientException {
+        verifierAuthentifie();
+        verifierSucces(executer(Requete.supprimerMessage(prochainId(), idMessage)));
+    }
+
+    @Override
+    public void masquerMessage(long idMessage) throws ServiceClientException {
+        verifierAuthentifie();
+        verifierSucces(executer(Requete.masquerMessage(prochainId(), idMessage)));
+    }
+
+    @Override
+    public void marquerConversationLue(String contact) throws ServiceClientException {
+        verifierAuthentifie();
+        verifierSucces(executer(Requete.marquerConversationLue(prochainId(), contact)));
+    }
+
+    @Override
+    public List<ResumeConversation> conversations() throws ServiceClientException {
+        verifierAuthentifie();
+        Reponse reponse = executer(Requete.listeConversations(prochainId()));
+        verifierSucces(reponse);
+        return reponse.conversations() == null ? List.of() : List.copyOf(reponse.conversations());
+    }
+
+    @Override
+    public List<DonneesMessage> historique(String contact, long avantId) throws ServiceClientException {
+        verifierAuthentifie();
+        Reponse reponse = executer(Requete.historique(prochainId(), contact, avantId));
+        verifierSucces(reponse);
+        return reponse.messages() == null ? List.of() : List.copyOf(reponse.messages());
+    }
+
+    @Override
+    public Reponse commander(Commande commande) throws ServiceClientException {
+        verifierAuthentifie();
+        ClientReseau courant = reseau;
+        if (courant == null || !courant.estConnecte()) {
+            throw new ServiceClientException(CodeErreur.CONNEXION_PERDUE, "Aucune connexion active");
+        }
+        Reponse reponse = envoyerEtAttendre(courant, Requete.commande(prochainId(), commande),
+                ConstantesProtocole.DELAI_FICHIER_MS);
+        verifierSucces(reponse);
+        return reponse;
     }
 
     @Override
@@ -563,13 +618,6 @@ public class ClientServiceImpl implements ClientService {
                 LOG.debug("Fermeture audio impossible : {}", e.getMessage());
             }
         }
-    }
-
-    public List<DonneesMessage> historique(String contact) throws ServiceClientException {
-        verifierAuthentifie();
-        Reponse reponse = executer(Requete.historique(prochainId(), contact));
-        verifierSucces(reponse);
-        return reponse.historique();
     }
 
     @Override
@@ -777,6 +825,18 @@ public class ClientServiceImpl implements ClientService {
             }
             case ACCUSE_LIVRAISON -> notifier(ecouteur -> ecouteur.onMessageLivre(reponse.idMessage()));
             case ACCUSE_LECTURE -> notifier(ecouteur -> ecouteur.onMessageLu(reponse.idMessage()));
+            case MESSAGE_SUPPRIME -> notifier(ecouteur -> ecouteur.onMessageSupprime(reponse.idMessage()));
+            case MESSAGE_MODIFIE -> {
+                if (reponse.donneesMessage() != null) {
+                    notifier(ecouteur -> ecouteur.onMessageModifie(reponse.donneesMessage()));
+                }
+            }
+            case CONVERSATION_MODIFIEE -> {
+                if (reponse.conversations() != null) {
+                    reponse.conversations().forEach(c -> notifier(ecouteur -> ecouteur.onConversationModifiee(c)));
+                }
+            }
+            case CONVERSATION_SUPPRIMEE -> notifier(ecouteur -> ecouteur.onConversationSupprimee(reponse.message()));
             case LISTE_CONNECTES -> {
                 if (id == 0) {
                     List<UtilisateurConnecte> liste = reponse.connectes() == null ? List.of() : reponse.connectes();

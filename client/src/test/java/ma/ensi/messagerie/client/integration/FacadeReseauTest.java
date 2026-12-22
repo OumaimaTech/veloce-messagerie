@@ -1,6 +1,14 @@
 package ma.ensi.messagerie.client.integration;
 
 import ma.ensi.messagerie.audio.GestionnaireAudio;
+import ma.ensi.messagerie.serveur.reseau.GestionnaireCodesSms;
+import ma.ensi.messagerie.serveur.reseau.FournisseurSmsConsole;
+import ma.ensi.messagerie.serveur.persistance.DepotComptesSqlite;
+import ma.ensi.messagerie.serveur.persistance.DepotComptes;
+import ma.ensi.messagerie.messagerie.service.ServiceMessagerie;
+import ma.ensi.messagerie.messagerie.persistance.ConnectionBDD;
+import ma.ensi.messagerie.client.reseau.FabriqueAudio;
+import ma.ensi.messagerie.video.FabriqueSessionVideo;
 import ma.ensi.messagerie.client.facade.EcouteurFacade;
 import ma.ensi.messagerie.commun.protocole.TlsSupport;
 import ma.ensi.messagerie.audio.CaptureAudio;
@@ -48,11 +56,8 @@ class FacadeReseauTest {
         final Map<String, String> idServeur = new ConcurrentHashMap<>();
         final FacadeReseau service;
         volatile MessageChat dernierRecu;
+        volatile List<MessageChat> dernierHistorique;
         volatile InfoAppel dernierAppel;
-        final BlockingQueue<List<MessageChat>> historique = new LinkedBlockingQueue<>();
-        @Override public void onHistorique(String contact, List<MessageChat> messages) {
-            historique.add(messages);
-        }
         final BlockingQueue<String> images = new LinkedBlockingQueue<>();
 
         @Override public void onImageVideoDistante(String id, java.awt.image.BufferedImage image) {
@@ -60,8 +65,8 @@ class FacadeReseauTest {
         }
 
         Poste(int motif) {
-            service = new FacadeReseau(ma.ensi.messagerie.client.reseau.FabriqueAudio.systeme(this::onInformation,
-                    () -> new GestionnaireAudio(micro((byte) motif), sortie()) {}));
+            service = new FacadeReseau(FabriqueAudio.systeme(this::onInformation,
+                    () -> new GestionnaireAudio(micro((byte) motif), sortie()) {}), FabriqueSessionVideo.factice());
             service.setListener(this);
         }
 
@@ -83,6 +88,12 @@ class FacadeReseauTest {
         @Override public void onInformation(String texte) { evenements.add("info " + texte); }
         @Override public void onStatutMessage(String id, MessageChat.Statut s) { evenements.add(s + " " + id); }
         @Override public void onMessageConfirme(String id, MessageChat m) { evenements.add("confirme " + id); idServeur.put(id, m.id()); }
+        @Override public void onMessageSupprime(String id) { evenements.add("supprime " + id); }
+        @Override public void onNonLus(String c, int n) { evenements.add(n + " non lus de " + c); }
+        @Override public void onHistorique(String c, List<MessageChat> m, boolean encore) {
+            dernierHistorique = m;
+            evenements.add("historique " + c + " " + m.size() + (encore ? "+" : ""));
+        }
         @Override public void onAppelAccepte(InfoAppel x) { evenements.add("accepte"); }
         @Override public void onAppelRefuse(InfoAppel x) { evenements.add("refuse"); }
         @Override public void onAppelTermine(String id) { evenements.add("termine"); }
@@ -193,6 +204,40 @@ class FacadeReseauTest {
     }
 
     @Test
+    void messageSupprimePourTousDisparaitDesDeuxCotes() throws Exception {
+        ouvrirLesDeux();
+        String local = a.service.envoyerMessage("karim.bennani", "erreur").id();
+        b.attendre("message erreur");
+        a.attendre("confirme " + local);
+        String id = a.idServeur.get(local);
+
+        b.service.supprimerPourTous(id);
+        b.attendre("info Suppression impossible : le serveur ne connaît plus ce message.");
+
+        a.service.supprimerPourTous(id);
+        a.attendre("supprime " + id);
+        b.attendre("supprime " + id);
+    }
+
+    @Test
+    void messageSupprimePourUnContactHorsLigne() throws Exception {
+        ouvrirLesDeux();
+        String local = a.service.envoyerMessage("karim.bennani", "trop tard").id();
+        a.attendre("confirme " + local);
+        b.service.deconnecter();
+        a.attendre("karim.bennani hors ligne");
+
+        a.service.supprimerPourTous(a.idServeur.get(local));
+        a.attendre("supprime " + a.idServeur.get(local));
+
+        reconnecterB();
+        b.service.chargerHistorique("oumaima.alami");
+        b.attendre("historique oumaima.alami 1");
+        assertTrue(b.dernierHistorique.get(0).estSupprime());
+        assertEquals("", b.dernierHistorique.get(0).texte());
+    }
+
+    @Test
     void serveurArreteDonneUneErreurClaire() throws Exception {
         int port = serveur.getPort();
         serveur.arreter();
@@ -210,15 +255,121 @@ class FacadeReseauTest {
         b.service.marquerLu(recu.id());
         a.attendre("confirme " + premier.id());
         b.attendre("message Ça va ?");
+        a.attendre("confirme " + second.id());
         b.service.marquerLu(b.dernierRecu.id());
         a.attendre("LU " + b.dernierRecu.id());
         assertEquals(b.dernierRecu.id(), a.idServeur.get(second.id()));
 
         b.service.deconnecter();
         a.attendre("karim.bennani hors ligne");
-        MessageChat perdu = a.service.envoyerMessage("karim.bennani", "Tu es là ?");
+        MessageChat perdu = a.service.envoyerMessage("inconnu", "Tu es là ?");
         a.attendre("ECHEC " + perdu.id());
-        a.attendre("info Message non envoyé : ton contact est hors ligne.");
+        a.attendre("info Message non envoyé : ce compte n'existe pas.");
+    }
+
+    private void reconnecterB() throws InterruptedException {
+        b.service.seConnecter("localhost", serveur.getPort(), TEL_B, MOT_DE_PASSE);
+        b.attendre("session karim.bennani");
+    }
+
+    @Test
+    void messageHorsLigneLivreALaConnexion() throws Exception {
+        ouvrirLesDeux();
+        b.service.deconnecter();
+        a.attendre("karim.bennani hors ligne");
+        String un = a.service.envoyerMessage("karim.bennani", "Rappelle-moi").id();
+        String deux = a.service.envoyerMessage("karim.bennani", "C'est urgent").id();
+        a.attendre("confirme " + un);
+        a.attendre("confirme " + deux);
+
+        reconnecterB();
+        a.attendre("LIVRE " + a.idServeur.get(deux));
+        b.attendre("historique oumaima.alami 1+");
+        assertEquals("C'est urgent", b.dernierHistorique.get(0).texte());
+        b.attendre("2 non lus de oumaima.alami");
+        b.service.chargerHistorique("oumaima.alami");
+        b.attendre("historique oumaima.alami 2");
+        assertEquals(List.of("Rappelle-moi", "C'est urgent"),
+                b.dernierHistorique.stream().map(MessageChat::texte).toList());
+
+        b.service.marquerConversationLue("oumaima.alami");
+        a.attendre("LU " + a.idServeur.get(un));
+        a.attendre("LU " + a.idServeur.get(deux));
+
+        b.service.deconnecter();
+        reconnecterB();
+        b.attendre("historique oumaima.alami 1+");
+        assertTrue(b.evenements.stream().noneMatch(e -> e.contains("non lus")));
+    }
+
+    @Test
+    void suppressionPourMoiResteApresReconnexion() throws Exception {
+        ouvrirLesDeux();
+        a.service.envoyerMessage("karim.bennani", "à garder");
+        a.service.envoyerMessage("karim.bennani", "à cacher");
+        b.attendre("message à cacher");
+        b.service.supprimerPourMoi(b.dernierRecu.id());
+        b.service.chargerHistorique("oumaima.alami");
+        b.attendre("historique oumaima.alami 1");
+        b.service.deconnecter();
+        reconnecterB();
+        b.service.chargerHistorique("oumaima.alami");
+        b.attendre("historique oumaima.alami 1");
+        assertEquals("à garder", b.dernierHistorique.get(0).texte());
+        a.service.chargerHistorique("karim.bennani");
+        a.attendre("historique karim.bennani 2");
+    }
+
+    @Test
+    void historiqueParPagesSurUneLongueSession() throws Exception {
+        ouvrirLesDeux();
+        for (int i = 1; i <= 60; i++) a.service.envoyerMessage("karim.bennani", "n" + i);
+        b.attendre("message n60");
+        b.service.chargerHistorique("oumaima.alami");
+        b.attendre("historique oumaima.alami 50+");
+        MessageChat premier = b.dernierHistorique.get(0);
+        assertEquals("n11", premier.texte());
+        b.service.chargerPlusAncien("oumaima.alami", premier.id());
+        b.attendre("historique oumaima.alami 10");
+        assertEquals("n1", b.dernierHistorique.get(0).texte());
+        // Au-delà de 10 000 objets reçus, l'ancien filtre coupait la connexion.
+        for (int i = 0; i < 60; i++) b.service.chargerHistorique("oumaima.alami");
+        for (int i = 0; i < 60; i++) b.attendre("historique oumaima.alami 50+");
+    }
+
+    @Test
+    void historiqueRetrouveApresRedemarrageDuServeur(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dossier)
+            throws Exception {
+        String fichier = dossier.resolve("essai.db").toString();
+        serveur.arreter();
+        try (var depot = new DepotComptesSqlite(fichier); var base = new ConnectionBDD(fichier)) {
+            demarrerAvec(depot, base);
+            ouvrirLesDeux();
+            a.service.envoyerMessage("karim.bennani", "Je survis");
+            b.attendre("message Je survis");
+            a.service.deconnecter();
+            b.service.deconnecter();
+            serveur.arreter();
+        }
+        try (var depot = new DepotComptesSqlite(fichier); var base = new ConnectionBDD(fichier)) {
+            demarrerAvec(depot, base);
+            reconnecterB();
+            b.attendre("oumaima.alami hors ligne");
+            b.attendre("1 non lus de oumaima.alami");
+            b.service.chargerHistorique("oumaima.alami");
+            b.attendre("historique oumaima.alami 1");
+            assertEquals("Je survis", b.dernierHistorique.get(0).texte());
+            b.service.deconnecter();
+            serveur.arreter();
+        }
+    }
+
+    private void demarrerAvec(DepotComptes depot, ConnectionBDD base) {
+        ConfigurationServeur config = new ConfigurationServeur(0, 20, 100, 60_000L, 1_000);
+        serveur = new Serveur(TlsSupport.contexteServeurParDefaut(), config,
+                new GestionnaireAuthentification(config.iterationsPbkdf2(), depot), new FournisseurSmsConsole(),
+                new GestionnaireCodesSms(), new ServiceMessagerie(base));
+        serveur.demarrer();
     }
 
     @Test
@@ -245,9 +396,8 @@ class FacadeReseauTest {
         b.service.seConnecter("localhost", serveur.getPort(), TEL_B, MOT_DE_PASSE);
         b.attendre("session karim.bennani");
         b.service.chargerHistorique("oumaima.alami");
-        var messages = b.historique.poll(5, TimeUnit.SECONDS);
-        assertNotNull(messages);
-        assertEquals(1, messages.size());
+        b.attendre("historique oumaima.alami 1");
+        var messages = b.dernierHistorique;
         assertEquals("Bonjour", messages.get(0).texte());
     }
 

@@ -2,6 +2,7 @@ package ma.ensi.messagerie.commun.protocole;
 
 import java.io.ObjectInputFilter;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 
 public final class FiltreDeserialisation {
 
@@ -25,10 +26,20 @@ public final class FiltreDeserialisation {
     }
 
     public static ObjectInputFilter creer() {
+        return creer(() -> false);
+    }
+
+    /** @param fichiersAutorises vrai quand l'interlocuteur est connu : les gros tableaux d'octets sont alors acceptés */
+    public static ObjectInputFilter creer(BooleanSupplier fichiersAutorises) {
+        long[] referencesAvant = {0L};
         return information -> {
+            // Java compte les références depuis l'ouverture de la connexion : la limite vaut pour chaque objet reçu.
+            if (information.depth() <= 1) {
+                referencesAvant[0] = information.references();
+            }
             if (information.depth() > ConstantesProtocole.PROFONDEUR_MAX_DESERIALISATION
-                    || information.references() > ConstantesProtocole.REFERENCES_MAX_DESERIALISATION
-                    || information.arrayLength() > ConstantesProtocole.LONGUEUR_MAX_TABLEAU_DESERIALISATION) {
+                    || information.references() - referencesAvant[0] > ConstantesProtocole.REFERENCES_MAX_DESERIALISATION
+                    || information.arrayLength() > longueurMax(information.serialClass(), fichiersAutorises)) {
                 return ObjectInputFilter.Status.REJECTED;
             }
             Class<?> classe = information.serialClass();
@@ -52,5 +63,11 @@ public final class FiltreDeserialisation {
             }
             return ObjectInputFilter.Status.REJECTED;
         };
+    }
+
+    private static int longueurMax(Class<?> classe, BooleanSupplier fichiersAutorises) {
+        return classe == byte[].class && fichiersAutorises.getAsBoolean()
+                ? ConstantesProtocole.TAILLE_MAX_FICHIER
+                : ConstantesProtocole.LONGUEUR_MAX_TABLEAU_DESERIALISATION;
     }
 }

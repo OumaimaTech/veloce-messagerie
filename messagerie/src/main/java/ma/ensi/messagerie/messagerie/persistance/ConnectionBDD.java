@@ -61,6 +61,48 @@ public final class ConnectionBDD implements AutoCloseable {
             nom_fichier TEXT NOT NULL,
             type_mime   TEXT NOT NULL,
             donnees     BLOB NOT NULL
+        )""",
+        // « Supprimer pour moi » : le message reste visible pour les autres membres.
+        """
+        CREATE TABLE IF NOT EXISTS masque (
+            message_id INTEGER NOT NULL REFERENCES message(id) ON DELETE CASCADE,
+            pseudo     TEXT NOT NULL REFERENCES utilisateur(pseudo),
+            PRIMARY KEY (message_id, pseudo)
+        )""",
+        """
+        CREATE TABLE IF NOT EXISTS reaction (
+            message_id INTEGER NOT NULL REFERENCES message(id) ON DELETE CASCADE,
+            pseudo     TEXT NOT NULL REFERENCES utilisateur(pseudo),
+            emoji      TEXT NOT NULL,
+            PRIMARY KEY (message_id, pseudo)
+        )""",
+        // Messages importants, propres a chaque lecteur.
+        """
+        CREATE TABLE IF NOT EXISTS etoile (
+            message_id INTEGER NOT NULL REFERENCES message(id) ON DELETE CASCADE,
+            pseudo     TEXT NOT NULL REFERENCES utilisateur(pseudo),
+            PRIMARY KEY (message_id, pseudo)
+        )""",
+        // Reglages d'une discussion, propres a chaque membre.
+        """
+        CREATE TABLE IF NOT EXISTS reglage (
+            conversation_id TEXT NOT NULL REFERENCES conversation(id) ON DELETE CASCADE,
+            pseudo          TEXT NOT NULL REFERENCES utilisateur(pseudo),
+            archivee        INTEGER NOT NULL DEFAULT 0,
+            non_lue         INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (conversation_id, pseudo)
+        )""",
+        """
+        CREATE TABLE IF NOT EXISTS contact (
+            proprietaire TEXT NOT NULL REFERENCES utilisateur(pseudo),
+            contact      TEXT NOT NULL REFERENCES utilisateur(pseudo),
+            PRIMARY KEY (proprietaire, contact)
+        )""",
+        """
+        CREATE TABLE IF NOT EXISTS photo (
+            pseudo  TEXT PRIMARY KEY REFERENCES utilisateur(pseudo),
+            image   BLOB NOT NULL,
+            version INTEGER NOT NULL
         )"""
     };
 
@@ -83,10 +125,27 @@ public final class ConnectionBDD implements AutoCloseable {
                 for (String sql : SCHEMA) {
                     st.execute(sql);
                 }
+                ajouterColonne(st, "message", "supprime", "INTEGER NOT NULL DEFAULT 0");
+                ajouterColonne(st, "message", "epingle", "INTEGER NOT NULL DEFAULT 0");
+                ajouterColonne(st, "message", "transfere", "INTEGER NOT NULL DEFAULT 0");
+                ajouterColonne(st, "message", "reponse_a", "INTEGER NOT NULL DEFAULT 0");
+                ajouterColonne(st, "message", "contact", "TEXT NOT NULL DEFAULT ''");
             }
         } catch (SQLException e) {
             throw new ErreurPersistance("Impossible d'ouvrir la base " + chemin, e);
         }
+    }
+
+    /** Met a jour une base creee par une version precedente. */
+    private static void ajouterColonne(Statement st, String table, String colonne, String type) throws SQLException {
+        try (var rs = st.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (rs.next()) {
+                if (colonne.equals(rs.getString("name"))) {
+                    return;
+                }
+            }
+        }
+        st.execute("ALTER TABLE " + table + " ADD COLUMN " + colonne + " " + type);
     }
 
     public static ConnectionBDD enMemoire() {

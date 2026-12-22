@@ -16,6 +16,7 @@ public final class PieceJointe implements Serializable {
     private final String nomFichier;
     private final String typeMime;
     private final byte[] donnees;
+    private final int taille;
 
     public PieceJointe(String nomFichier, String typeMime, byte[] donnees) {
         if (nomFichier == null || nomFichier.isBlank()) {
@@ -32,6 +33,19 @@ public final class PieceJointe implements Serializable {
         this.nomFichier = nomFichier.strip();
         this.typeMime = (typeMime == null || typeMime.isBlank()) ? "application/octet-stream" : typeMime;
         this.donnees = donnees.clone();
+        this.taille = donnees.length;
+    }
+
+    private PieceJointe(String nomFichier, String typeMime, int taille) {
+        this.nomFichier = nomFichier;
+        this.typeMime = typeMime;
+        this.donnees = new byte[0];
+        this.taille = taille;
+    }
+
+    /** Pour les listes de messages : le contenu n'est lu dans la base que si quelqu'un le demande. */
+    public static PieceJointe sansContenu(String nomFichier, String typeMime, int taille) {
+        return new PieceJointe(nomFichier, typeMime, taille);
     }
 
     public static PieceJointe depuisFichier(Path chemin) throws IOException {
@@ -53,7 +67,7 @@ public final class PieceJointe implements Serializable {
     }
 
     public int getTaille() {
-        return donnees.length;
+        return taille;
     }
 
     public boolean estImage() {
@@ -62,6 +76,6 @@ public final class PieceJointe implements Serializable {
 
     @Override
     public String toString() {
-        return nomFichier + " (" + typeMime + ", " + donnees.length + " octets)";
+        return nomFichier + " (" + typeMime + ", " + taille + " octets)";
     }
 }

@@ -209,6 +209,11 @@ public final class GestionnaireAuthentification {
         }
     }
 
+    public Optional<String> nomCompletDe(String nomUtilisateur) {
+        Compte compte = comptes.get(nomUtilisateur);
+        return compte == null ? Optional.empty() : Optional.of(compte.profil().nomComplet());
+    }
+
     public boolean existe(String nomUtilisateur) {
         try {
             return comptes.containsKey(ValidateurProtocole.normaliserNomUtilisateur(nomUtilisateur));

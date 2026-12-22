@@ -23,24 +23,13 @@ public record Reponse(
         int portAudio,
         String jetonVideo,
         int portVideo,
-        List<DonneesMessage> historique
+        List<DonneesMessage> messages,
+        List<ResumeConversation> conversations,
+        DonneesFichier fichier
 ) implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
-
-    public Reponse(long id, TypeReponse type, boolean succes, CodeErreur code, String message,
-                   UtilisateurConnecte utilisateur, DonneesMessage donnees, DonneesSignalAppel signal,
-                   List<UtilisateurConnecte> connectes, long date, long idMessage, String sessionId,
-                   String jetonAudio, int portAudio, String jetonVideo, int portVideo) {
-        this(id, type, succes, code, message, utilisateur, donnees, signal, connectes, date,
-                idMessage, sessionId, jetonAudio, portAudio, jetonVideo, portVideo, null);
-    }
-
-    public static Reponse historique(long id, List<DonneesMessage> messages) {
-        return new Reponse(id, TypeReponse.SUCCES, true, null, "", null, null, null, null,
-                System.currentTimeMillis(), 0L, null, "", 0, "", 0, new ArrayList<>(messages));
-    }
 
     public Reponse {
         Objects.requireNonNull(type, "type");
@@ -48,6 +37,48 @@ public record Reponse(
         connectes = connectes == null ? null : new ArrayList<>(connectes);
         jetonAudio = jetonAudio == null ? "" : jetonAudio;
         jetonVideo = jetonVideo == null ? "" : jetonVideo;
+        messages = messages == null ? null : new ArrayList<>(messages);
+        conversations = conversations == null ? null : new ArrayList<>(conversations);
+    }
+
+    private Reponse(long id, TypeReponse type, boolean succes, CodeErreur codeErreur, String message,
+                    UtilisateurConnecte utilisateur, DonneesMessage donneesMessage, DonneesSignalAppel signal,
+                    List<UtilisateurConnecte> connectes, long horodatageServeur, long idMessage, String sessionId,
+                    String jetonAudio, int portAudio, String jetonVideo, int portVideo) {
+        this(id, type, succes, codeErreur, message, utilisateur, donneesMessage, signal, connectes, horodatageServeur,
+                idMessage, sessionId, jetonAudio, portAudio, jetonVideo, portVideo, null, null, null);
+    }
+
+    public static Reponse succesHistorique(long id, List<DonneesMessage> messages) {
+        return new Reponse(id, TypeReponse.SUCCES, true, null, "", null, null, null, null,
+                System.currentTimeMillis(), 0L, null, "", 0, null, 0, messages, null, null);
+    }
+
+    public static Reponse succesConversations(long id, List<ResumeConversation> conversations) {
+        return new Reponse(id, TypeReponse.SUCCES, true, null, "", null, null, null, null,
+                System.currentTimeMillis(), 0L, null, "", 0, null, 0, null, conversations, null);
+    }
+
+    public static Reponse succesFichier(long id, DonneesFichier fichier) {
+        return new Reponse(id, TypeReponse.SUCCES, true, null, "", null, null, null, null,
+                System.currentTimeMillis(), 0L, null, "", 0, null, 0, null, null, fichier);
+    }
+
+    /** Réactions ou épinglage : le message complet remplace celui que le client affiche. */
+    public static Reponse messageModifie(DonneesMessage message) {
+        return new Reponse(0L, TypeReponse.MESSAGE_MODIFIE, true, null, "", null, message, null, null,
+                System.currentTimeMillis(), 0L, null, "", 0, null, 0);
+    }
+
+    public static Reponse conversationModifiee(ResumeConversation conversation) {
+        return new Reponse(0L, TypeReponse.CONVERSATION_MODIFIEE, true, null, "", null, null, null, null,
+                System.currentTimeMillis(), 0L, null, "", 0, null, 0, null, List.of(conversation), null);
+    }
+
+    /** Groupe supprimé, ou dont l'utilisateur ne fait plus partie. */
+    public static Reponse conversationSupprimee(String conversation) {
+        return new Reponse(0L, TypeReponse.CONVERSATION_SUPPRIMEE, true, null, conversation, null, null, null, null,
+                System.currentTimeMillis(), 0L, null, "", 0, null, 0);
     }
 
     public static Reponse succes(long id, String message) {
@@ -119,6 +150,11 @@ public record Reponse(
 
     public static Reponse accuseLecture(long idMessage) {
         return new Reponse(0L, TypeReponse.ACCUSE_LECTURE, true, null, "", null, null, null, null,
+                System.currentTimeMillis(), idMessage, null, "", 0, null, 0);
+    }
+
+    public static Reponse messageSupprime(long idMessage) {
+        return new Reponse(0L, TypeReponse.MESSAGE_SUPPRIME, true, null, "", null, null, null, null,
                 System.currentTimeMillis(), idMessage, null, "", 0, null, 0);
     }
 

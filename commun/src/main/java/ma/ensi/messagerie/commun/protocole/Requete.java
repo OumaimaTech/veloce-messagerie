@@ -17,7 +17,8 @@ public record Requete(
         long idMessage,
         DonneesSignalAppel signal,
         String prenom,
-        String nom
+        String nom,
+        Commande commande
 ) implements Serializable {
 
     @Serial
@@ -40,13 +41,17 @@ public record Requete(
                     String telephone, String codeSms, String destinataire, String contenu, long idMessage,
                     DonneesSignalAppel signal) {
         this(id, type, nomUtilisateur, nomComplet, motDePasse, telephone, codeSms, destinataire, contenu, idMessage,
-                signal, "", "");
+                signal, "", "", null);
     }
 
     /** Inscription par prénom et nom : le serveur choisit lui-même le nom d'utilisateur. */
     public static Requete creationCompte(long id, String prenom, String nom, String motDePasse, String telephone) {
         return new Requete(id, TypeRequete.INSCRIPTION, "", "", motDePasse, telephone, "", "", "", 0L, null,
-                prenom, nom);
+                prenom, nom, null);
+    }
+
+    public static Requete commande(long id, Commande commande) {
+        return new Requete(id, TypeRequete.COMMANDE, "", "", "", "", "", "", "", 0L, null, "", "", commande);
     }
 
     public static Requete inscription(long id, String nomComplet, String nomUtilisateur, String motDePasse) {
@@ -87,12 +92,31 @@ public record Requete(
         return new Requete(id, TypeRequete.ENVOYER_MESSAGE, "", "", "", "", "", destinataire, contenu, 0L, null);
     }
 
-    public static Requete historique(long id, String contact) {
-        return new Requete(id, TypeRequete.HISTORIQUE, "", "", "", "", "", contact, "", 0L, null);
-    }
-
     public static Requete marquerLu(long id, long idMessage) {
         return new Requete(id, TypeRequete.MARQUER_LU, "", "", "", "", "", "", "", idMessage, null);
+    }
+
+    /** Supprime un message pour les deux participants ; seul son expéditeur peut le demander. */
+    public static Requete supprimerMessage(long id, long idMessage) {
+        return new Requete(id, TypeRequete.SUPPRIMER_MESSAGE, "", "", "", "", "", "", "", idMessage, null);
+    }
+
+    /** Supprime un message pour le demandeur seulement. */
+    public static Requete masquerMessage(long id, long idMessage) {
+        return new Requete(id, TypeRequete.MASQUER_MESSAGE, "", "", "", "", "", "", "", idMessage, null);
+    }
+
+    public static Requete marquerConversationLue(long id, String contact) {
+        return new Requete(id, TypeRequete.MARQUER_CONVERSATION_LUE, "", "", "", "", "", contact, "", 0L, null);
+    }
+
+    public static Requete listeConversations(long id) {
+        return new Requete(id, TypeRequete.LISTE_CONVERSATIONS, "", "", "", "", "", "", "", 0L, null);
+    }
+
+    /** @param avantId id du plus ancien message déjà affiché, 0 pour les derniers messages */
+    public static Requete historique(long id, String contact, long avantId) {
+        return new Requete(id, TypeRequete.HISTORIQUE, "", "", "", "", "", contact, "", avantId, null);
     }
 
     public static Requete listeConnectes(long id) {
@@ -104,12 +128,12 @@ public record Requete(
                 signal == null ? "" : signal.destinataire(), "", 0L, signal);
     }
 
-    public static Requete preparerVideo(long id, String destinataire, String appelId) {
-        return new Requete(id, TypeRequete.PREPARER_VIDEO, "", "", "", "", "", destinataire, appelId, 0L, null);
-    }
-
     public static Requete preparerAudio(long id, String destinataire, String appelId) {
         return new Requete(id, TypeRequete.PREPARER_AUDIO, "", "", "", "", "", destinataire, appelId, 0L, null);
+    }
+
+    public static Requete preparerVideo(long id, String destinataire, String appelId) {
+        return new Requete(id, TypeRequete.PREPARER_VIDEO, "", "", "", "", "", destinataire, appelId, 0L, null);
     }
 
     public static Requete ping(long id) {

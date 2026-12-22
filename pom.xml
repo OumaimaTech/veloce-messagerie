@@ -6,7 +6,7 @@
 
     <groupId>ma.ensi.messagerie</groupId>
     <artifactId>messagerie-parent</artifactId>
-    <version>1.0.0-SNAPSHOT</version>
+    <version>2.0.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>Messagerie instantanee</name>
@@ -61,6 +61,18 @@
             <dependency>
                 <groupId>ma.ensi.messagerie</groupId>
                 <artifactId>client</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- Messages, groupes et historique (Loubna) -->
+            <dependency>
+                <groupId>ma.ensi.messagerie</groupId>
+                <artifactId>messagerie</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- Audio (Akram) -->
+            <dependency>
+                <groupId>ma.ensi.messagerie</groupId>
+                <artifactId>audio</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <!-- Video (Achraf) -->

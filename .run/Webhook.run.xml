@@ -1,0 +1,9 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="3 - Recepteur webhook" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="ma.ensi.messagerie.serveur.notification.RecepteurWebhook" />
+    <module name="serveur" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

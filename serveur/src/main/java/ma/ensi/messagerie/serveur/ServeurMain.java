@@ -1,8 +1,11 @@
 package ma.ensi.messagerie.serveur;
 
 import ma.ensi.messagerie.messagerie.persistance.ConnectionBDD;
+import ma.ensi.messagerie.messagerie.service.ServiceMessagerie;
 import ma.ensi.messagerie.serveur.reseau.GestionnaireCodesSms;
 import ma.ensi.messagerie.commun.protocole.TlsSupport;
+import ma.ensi.messagerie.serveur.notification.Notificateur;
+import ma.ensi.messagerie.serveur.notification.NotificateurWebhook;
 import ma.ensi.messagerie.serveur.persistance.DepotComptes;
 import ma.ensi.messagerie.serveur.persistance.DepotComptesSqlite;
 import ma.ensi.messagerie.serveur.reseau.ConfigurationServeur;
@@ -39,17 +42,37 @@ public final class ServeurMain {
         GestionnaireAuthentification authentification =
                 new GestionnaireAuthentification(configuration.iterationsPbkdf2(), depot);
         LOG.info("Base de donnees {} : {} compte(s)", fichier, authentification.nombreComptes());
-        Serveur serveur = new Serveur(contexteTls, configuration,
-                authentification, serviceSms, new GestionnaireCodesSms(),
-                new ConnectionBDD(fichier + ".messages.db"));
+        ConnectionBDD baseMessages = new ConnectionBDD(fichier.toString());
+        Serveur serveur = new Serveur(contexteTls, configuration, authentification, serviceSms,
+                new GestionnaireCodesSms(), new ServiceMessagerie(baseMessages));
+        Notificateur notificateur = creerNotificateur();
+        serveur.definirNotificateur(notificateur);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             serveur.arreter();
+            notificateur.close();
+            baseMessages.close();
             depot.close();
         }, "serveur-arret"));
         serveur.demarrer();
         LOG.info("Serveur pret : port={}, portAudio={}, maxClients={}, maxRequetesParSeconde={}", serveur.getPort(),
                 serveur.getAudio().getPort(), configuration.maxClients(), configuration.maxRequetesParSeconde());
         serveur.attendreArret();
+    }
+
+    private static Notificateur creerNotificateur() {
+        String adresse = valeurConfiguration("messagerie.webhook.url", "MESSAGERIE_WEBHOOK_URL");
+        if (adresse.isBlank()) {
+            return Notificateur.AUCUN;
+        }
+        try {
+            NotificateurWebhook webhook = new NotificateurWebhook(adresse,
+                    valeurConfiguration("messagerie.webhook.secret", "MESSAGERIE_WEBHOOK_SECRET"));
+            LOG.info("Notifications webhook envoyees a {}", webhook.hote());
+            return webhook;
+        } catch (IllegalArgumentException e) {
+            LOG.error("Webhook ignore : l'adresse doit commencer par https:// (http:// pour localhost)");
+            return Notificateur.AUCUN;
+        }
     }
 
     private static ServiceSms creerServiceSms() {

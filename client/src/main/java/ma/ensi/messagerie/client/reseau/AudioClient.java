@@ -1,5 +1,7 @@
 package ma.ensi.messagerie.client.reseau;
 
+import ma.ensi.messagerie.commun.media.SortieAudio;
+import ma.ensi.messagerie.commun.media.SourceAudio;
 import ma.ensi.messagerie.commun.protocole.CodecPaquetAudio;
 import ma.ensi.messagerie.commun.protocole.ConfigurationAudio;
 import ma.ensi.messagerie.commun.protocole.PaquetAudio;

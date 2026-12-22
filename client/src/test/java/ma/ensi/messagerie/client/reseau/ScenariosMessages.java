@@ -150,7 +150,7 @@ final class ScenariosMessages {
     }
 
     private static void executerMsg06() {
-        executer("MSG-06", "Destinataire inconnu ou inscrit hors ligne refuses", () -> {
+        executer("MSG-06", "Destinataire inconnu refuse, message garde pour un inscrit hors ligne", () -> {
             Serveur serveur = ServeurTestSupport.demarrer(ServeurTestSupport.configurationRapide());
             ServeurTestSupport.EcouteurTest ecouteur = new ServeurTestSupport.EcouteurTest();
             ClientServiceImpl client = null;
@@ -161,8 +161,8 @@ final class ScenariosMessages {
                 final ClientServiceImpl actif = client;
                 attendreErreur(CodeErreur.DESTINATAIRE_INTROUVABLE,
                         () -> actif.envoyerMessage("inconnu", "Bonjour"));
-                attendreErreur(CodeErreur.DESTINATAIRE_HORS_LIGNE,
-                        () -> actif.envoyerMessage("horsligne", "Bonjour"));
+                verifier(DonneesMessage.STATUT_ENVOYE.equals(actif.envoyerMessage("horsligne", "Bonjour").statut()),
+                        "message garde pour plus tard");
                 verifier(client.estAuthentifie(), "client toujours authentifie");
                 aucunEvenement(ecouteur.livres, 200L, "aucune livraison");
             } finally {
@@ -172,7 +172,7 @@ final class ScenariosMessages {
     }
 
     private static void executerMsg07() {
-        executer("MSG-07", "Destinataire deconnecte refuse (DESTINATAIRE_HORS_LIGNE)", () -> {
+        executer("MSG-07", "Message garde pour un destinataire deconnecte", () -> {
             Serveur serveur = ServeurTestSupport.demarrer(ServeurTestSupport.configurationRapide());
             ServeurTestSupport.EcouteurTest ecouteurA = new ServeurTestSupport.EcouteurTest();
             ServeurTestSupport.EcouteurTest ecouteurB = new ServeurTestSupport.EcouteurTest();
@@ -186,8 +186,8 @@ final class ScenariosMessages {
                 attendre(() -> serveur.getNombreClientsConnectes() == 1, 3_000L, "karim deconnecte");
                 attendre(() -> serveur.getSessions().nombreSessionsActives() == 1, 3_000L, "une session restante");
                 final ClientServiceImpl a = clientA;
-                attendreErreur(CodeErreur.DESTINATAIRE_HORS_LIGNE,
-                        () -> a.envoyerMessage("karim", "Tu es la ?"));
+                verifier(DonneesMessage.STATUT_ENVOYE.equals(a.envoyerMessage("karim", "Tu es la ?").statut()),
+                        "message garde pour plus tard");
                 aucunEvenement(ecouteurA.livres, 200L, "aucune livraison");
                 aucunEvenement(ecouteurB.messages, 100L, "aucun message transmis a B");
             } finally {

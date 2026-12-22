@@ -1,7 +1,8 @@
 package ma.ensi.messagerie.serveur.reseau;
 
 import ma.ensi.messagerie.commun.protocole.CodeErreur;
-import ma.ensi.messagerie.commun.protocole.DonneesMessage;
+import ma.ensi.messagerie.messagerie.persistance.ErreurPersistance;
+import ma.ensi.messagerie.messagerie.service.ErreurMessagerie;
 import ma.ensi.messagerie.commun.protocole.DonneesSignalAppel;
 import ma.ensi.messagerie.commun.protocole.FiltreDeserialisation;
 import ma.ensi.messagerie.commun.protocole.Reponse;
@@ -65,7 +66,7 @@ public class ClientHandler extends Thread {
             sortie = new ObjectOutputStream(socket.getOutputStream());
             sortie.flush();
             entree = new ObjectInputStream(socket.getInputStream());
-            entree.setObjectInputFilter(FiltreDeserialisation.creer());
+            entree.setObjectInputFilter(FiltreDeserialisation.creer(this::estAuthentifie));
             boucleLecture();
         } catch (SocketTimeoutException e) {
             LOG.info("Session expiree pour inactivite ({})", adresseDistante);
@@ -107,7 +108,14 @@ public class ClientHandler extends Thread {
                 envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.TROP_DE_REQUETES));
                 continue;
             }
-            traiterMessage(requete);
+            try {
+                traiterMessage(requete);
+            } catch (ErreurMessagerie e) {
+                envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.DONNEES_INVALIDES, e.getMessage()));
+            } catch (ErreurPersistance e) {
+                LOG.error("Base de donnees indisponible", e);
+                envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.ERREUR_INTERNE));
+            }
         }
     }
 
@@ -145,26 +153,29 @@ public class ClientHandler extends Thread {
                 }
                 traiterEnvoiMessage(requete);
             }
-            case HISTORIQUE -> {
-                if (!verifierAuthentification(requete)) return;
-                String moi = session.getNomUtilisateur();
-                String autre = ValidateurProtocole.normaliserNomUtilisateur(requete.destinataire());
-                if (moi.equals(autre) || !authentification.existe(autre)) {
-                    envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.DESTINATAIRE_INTROUVABLE));
-                    return;
-                }
-                var historique = serveur.messagerie.historiquePrive(moi, autre).stream()
-                        .map(m -> DonneesMessage.texte(m.getId(), m.getExpediteur(),
-                                m.getExpediteur().equals(moi) ? autre : moi, m.getContenu(),
-                                m.getDateEnvoi().toEpochMilli()).avecStatut(m.getStatut().name()))
-                        .toList();
-                envoyerMessage(Reponse.historique(requete.id(), historique));
-            }
             case MARQUER_LU -> {
                 if (!verifierAuthentification(requete)) {
                     return;
                 }
                 traiterMarquerLu(requete);
+            }
+            case SUPPRIMER_MESSAGE -> {
+                if (!verifierAuthentification(requete)) {
+                    return;
+                }
+                traiterSupprimerMessage(requete);
+            }
+            case MASQUER_MESSAGE, MARQUER_CONVERSATION_LUE, LISTE_CONVERSATIONS, HISTORIQUE -> {
+                if (!verifierAuthentification(requete)) {
+                    return;
+                }
+                traiterConversation(requete);
+            }
+            case COMMANDE -> {
+                if (!verifierAuthentification(requete)) {
+                    return;
+                }
+                traiterCommande(requete);
             }
             case LISTE_CONNECTES -> {
                 if (!verifierAuthentification(requete)) {
@@ -314,6 +325,7 @@ public class ClientHandler extends Thread {
         if (envoyerMessage(reponse)) {
             LOG.info("Utilisateur {} authentifie depuis {}", courant.nomUtilisateur(), adresseDistante);
             serveur.diffuserListeConnectes();
+            serveur.livrerEnAttente(courant.nomUtilisateur());
         }
     }
 
@@ -448,30 +460,12 @@ public class ClientHandler extends Thread {
             envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.DONNEES_INVALIDES, e.getMessage()));
             return;
         }
-        ClientHandler cible = serveur.getClientsConnectes().get(destinataire);
-        if (cible == null || !cible.estAuthentifie()) {
-            envoyerMessage(Reponse.erreur(requete.id(), authentification.existe(destinataire)
-                    ? CodeErreur.DESTINATAIRE_HORS_LIGNE : CodeErreur.DESTINATAIRE_INTROUVABLE));
+        if (!authentification.existe(destinataire)) {
+            envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.DESTINATAIRE_INTROUVABLE));
             return;
         }
-        String moi = sessionCourante.getNomUtilisateur();
-        serveur.messagerie.inscrireOuRetrouver(moi, moi);
-        serveur.messagerie.inscrireOuRetrouver(destinataire, destinataire);
-        var stocke = serveur.messagerie.envoyerMessagePrive(moi, destinataire, requete.contenu()).message();
-        long idMessage = stocke.getId();
-        DonneesMessage message = DonneesMessage.texte(idMessage, moi, destinataire,
-                stocke.getContenu(), stocke.getDateEnvoi().toEpochMilli());
-        boolean transmis = serveur.transmettreMessage(message);
-        if (!transmis) {
-            CodeErreur code = authentification.existe(destinataire)
-                    ? CodeErreur.DESTINATAIRE_HORS_LIGNE
-                    : CodeErreur.DESTINATAIRE_INTROUVABLE;
-            envoyerMessage(Reponse.erreur(requete.id(), code));
-            return;
-        }
-        serveur.messagerie.marquerLivre(idMessage, destinataire);
-        serveur.envoyerAccuseLivraison(sessionCourante.getNomUtilisateur(), idMessage);
-        envoyerMessage(Reponse.succesMessage(requete.id(), message));
+        envoyerMessage(Reponse.succesMessage(requete.id(),
+                serveur.envoyerMessagePrive(sessionCourante.getNomUtilisateur(), destinataire, requete.contenu())));
     }
 
     private void traiterMarquerLu(Requete requete) {
@@ -484,19 +478,68 @@ public class ClientHandler extends Thread {
             envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.DONNEES_INVALIDES, "Identifiant de message invalide"));
             return;
         }
-        var confirmation = serveur.messagerie.marquerLu(requete.idMessage(), sessionCourante.getNomUtilisateur());
-        Optional<DonneesMessage> message = serveur.trouverMessage(requete.idMessage());
-        if (confirmation.isPresent()) {
-            serveur.envoyerAccuseLecture(confirmation.get().getExpediteur(), requete.idMessage());
-            envoyerMessage(Reponse.succes(requete.id(), "Message marqué comme lu"));
-            return;
-        }
-        if (message.isEmpty() || !sessionCourante.getNomUtilisateur().equals(message.get().destinataire())) {
+        if (!serveur.marquerLu(requete.idMessage(), sessionCourante.getNomUtilisateur())) {
             envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.MESSAGE_INTROUVABLE));
             return;
         }
-        serveur.envoyerAccuseLecture(message.get().expediteur(), requete.idMessage());
         envoyerMessage(Reponse.succes(requete.id(), "Message marque comme lu"));
+    }
+
+    /** Seul l'expéditeur peut supprimer son message. Un message d'un autre donne la même erreur qu'un message inconnu. */
+    private void traiterSupprimerMessage(Requete requete) {
+        Session sessionCourante = session;
+        if (sessionCourante == null) {
+            envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.NON_AUTHENTIFIE));
+            return;
+        }
+        if (!serveur.supprimerPourTous(requete.idMessage(), sessionCourante.getNomUtilisateur())) {
+            envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.MESSAGE_INTROUVABLE));
+            return;
+        }
+        envoyerMessage(Reponse.succes(requete.id(), "Message supprime"));
+    }
+
+    /** Requêtes sur les discussions : la session donne le demandeur, qui ne voit donc que ses propres messages. */
+    private void traiterConversation(Requete requete) {
+        Session sessionCourante = session;
+        if (sessionCourante == null) {
+            envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.NON_AUTHENTIFIE));
+            return;
+        }
+        String moi = sessionCourante.getNomUtilisateur();
+        String contact = ValidateurProtocole.normaliserNomUtilisateur(requete.destinataire());
+        switch (requete.type()) {
+            case LISTE_CONVERSATIONS ->
+                    envoyerMessage(Reponse.succesConversations(requete.id(), serveur.conversationsDe(moi)));
+            case HISTORIQUE -> envoyerMessage(Reponse.succesHistorique(requete.id(),
+                    serveur.historique(moi, contact, Math.max(0L, requete.idMessage()))));
+            case MARQUER_CONVERSATION_LUE -> {
+                serveur.marquerConversationLue(moi, contact);
+                envoyerMessage(Reponse.succes(requete.id(), "Conversation lue"));
+            }
+            case MASQUER_MESSAGE -> envoyerMessage(serveur.getMessagerie().supprimerPourMoi(requete.idMessage(), moi)
+                    ? Reponse.succes(requete.id(), "Message supprime")
+                    : Reponse.erreur(requete.id(), CodeErreur.MESSAGE_INTROUVABLE));
+            default -> throw new IllegalArgumentException("Requete inattendue : " + requete.type());
+        }
+    }
+
+    private void traiterCommande(Requete requete) {
+        Session sessionCourante = session;
+        if (sessionCourante == null) {
+            envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.NON_AUTHENTIFIE));
+            return;
+        }
+        try {
+            envoyerMessage(new TraitementCommandes(serveur)
+                    .executer(requete.id(), sessionCourante.getNomUtilisateur(), requete.commande()));
+        } catch (TraitementCommandes.CommandeRefusee e) {
+            envoyerMessage(Reponse.erreur(requete.id(), e.code()));
+        } catch (IllegalArgumentException | NullPointerException e) {
+            // Champ absent ou mal formé : la faute vient du client, la connexion reste ouverte.
+            LOG.debug("Commande invalide de {}", adresseDistante, e);
+            envoyerMessage(Reponse.erreur(requete.id(), CodeErreur.DONNEES_INVALIDES));
+        }
     }
 
     private void traiterSignalAppel(Requete requete) {
@@ -605,6 +648,7 @@ public class ClientHandler extends Thread {
                 return false;
             }
             try {
+                flux.reset();
                 flux.writeObject(reponse);
                 flux.flush();
                 return true;

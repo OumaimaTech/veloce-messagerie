@@ -18,6 +18,7 @@ public final class TlsSupport {
     public static final String RESSOURCE_TRUSTSTORE_CLIENT = "/tls/client-truststore.p12";
     public static final String ENV_MOT_DE_PASSE_KEYSTORE = "MESSAGERIE_KEYSTORE_PASSWORD";
     public static final String ENV_MOT_DE_PASSE_TRUSTSTORE = "MESSAGERIE_TRUSTSTORE_PASSWORD";
+    public static final String PROPRIETE_KEYSTORE = "messagerie.tls.keystore";
     public static final String PROPRIETE_MOT_DE_PASSE_KEYSTORE = "messagerie.tls.keystore.password";
     public static final String PROPRIETE_MOT_DE_PASSE_TRUSTSTORE = "messagerie.tls.truststore.password";
     public static final String MOT_DE_PASSE_DEV_PAR_DEFAUT = "changeit";
@@ -28,9 +29,15 @@ public final class TlsSupport {
     private TlsSupport() {
     }
 
+    /**
+     * Certificat fourni par {@code -Dmessagerie.tls.keystore=fichier.p12}, sinon celui du projet,
+     * qui n'est valable que pour localhost.
+     */
     public static SSLContext contexteServeurParDefaut() {
-        String chemin = System.getProperty("veloce.keystore");
-        if (chemin != null) return creerContexteServeur(Path.of(chemin), motDePasseKeyStore());
+        String fichier = System.getProperty(PROPRIETE_KEYSTORE, System.getProperty("veloce.keystore", ""));
+        if (!fichier.isBlank()) {
+            return creerContexteServeur(Path.of(fichier), motDePasseKeyStore());
+        }
         return creerContexteServeurDepuisRessource(RESSOURCE_KEYSTORE_SERVEUR, motDePasseKeyStore());
     }
 

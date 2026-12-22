@@ -135,15 +135,11 @@ class MessagerieEtSignauxTest {
         ServiceClientException inconnu = assertThrows(ServiceClientException.class,
                 () -> clientA.envoyerMessage("inconnu", "Bonjour"));
         assertEquals(CodeErreur.DESTINATAIRE_INTROUVABLE, inconnu.getCode());
-        ServiceClientException horsLigne = assertThrows(ServiceClientException.class,
-                () -> clientA.envoyerMessage("horsligne", "Bonjour"));
-        assertEquals(CodeErreur.DESTINATAIRE_HORS_LIGNE, horsLigne.getCode());
+        assertEquals(DonneesMessage.STATUT_ENVOYE, clientA.envoyerMessage("horsligne", "Bonjour").statut());
 
         clientB.deconnecter();
         attendre(() -> serveur.getNombreClientsConnectes() == 1, 3_000L, "karim deconnecte");
-        ServiceClientException deconnecte = assertThrows(ServiceClientException.class,
-                () -> clientA.envoyerMessage("karim", "Tu es la ?"));
-        assertEquals(CodeErreur.DESTINATAIRE_HORS_LIGNE, deconnecte.getCode());
+        assertEquals(DonneesMessage.STATUT_ENVOYE, clientA.envoyerMessage("karim", "Tu es la ?").statut());
         assertNull(ecouteurB.messages.poll(200L, TimeUnit.MILLISECONDS));
         assertNull(ecouteurA.livres.poll(200L, TimeUnit.MILLISECONDS));
         assertEquals(1, serveur.listeConnectes().size());

@@ -5,15 +5,21 @@ import ma.ensi.messagerie.client.facade.FacadeClient;
 import javafx.fxml.FXMLLoader;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Modality;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
+import javafx.util.Duration;
 import ma.ensi.messagerie.client.ui.controleur.AppelControleur;
 import ma.ensi.messagerie.client.ui.controleur.AppelEntrantControleur;
 import ma.ensi.messagerie.client.ui.controleur.ConnexionControleur;
 import ma.ensi.messagerie.client.facade.Contact;
+import ma.ensi.messagerie.client.facade.Discussion;
 import ma.ensi.messagerie.client.facade.InfoAppel;
+import ma.ensi.messagerie.client.facade.MessageChat;
+import ma.ensi.messagerie.client.ui.controleur.PrincipalControleur;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.HashMap;
@@ -32,26 +38,65 @@ public class Navigation {
     private final FacadeClient service;
     private final RelaisEvenements relais = new RelaisEvenements();
     private final Map<String, String> annuaire = new HashMap<>();
+    /** Photos de profil reçues, et leurs versions rondes par taille. */
+    private final Map<String, Image> photos = new HashMap<>();
+    private final Map<String, Image> photosRondes = new HashMap<>();
     private Object controleurCourant;
     private Contact moi;
     private String hote = System.getProperty("veloce.hote", "localhost");
     private int port = Integer.getInteger("veloce.port", 5000);
     private Stage fenetreAppel;
     private Stage fenetreEntrant;
+    private final NotificationBureau notifications;
 
     public Navigation(Stage stage, FacadeClient service) {
         this.stage = stage;
         this.service = service;
+        notifications = new NotificationBureau(stage);
         service.setListener(relais);
         relais.abonner(new EcouteurFacade() {
             @Override
             public void onAppelEntrant(InfoAppel appel) {
                 ouvrirAppelEntrant(appel);
+                notifications.montrer(avatar(appel.appelant(), 88), nomDe(appel.appelant()), appel.video() ? "Appel vidéo entrant" : "Appel audio entrant",
+                        Duration.seconds(20), () -> {
+                            if (fenetreEntrant != null) fenetreEntrant.toFront();
+                        });
+            }
+
+            @Override
+            public void onAppelTermine(String appelId) {
+                notifications.fermer();
+            }
+
+            @Override
+            public void onMessageRecu(MessageChat m) {
+                String conversation = m.conversation(moi.nomUtilisateur());
+                String titre = nomDe(m.expediteur());
+                if (MessageChat.estGroupe(conversation)) titre += " · " + nomDe(conversation);
+                notifications.montrer(avatar(m.expediteur(), 88), titre, m.resume(), Duration.seconds(6), () -> {
+                    if (controleurCourant instanceof PrincipalControleur p) p.ouvrir(conversation);
+                });
             }
 
             @Override
             public void onListeUtilisateurs(List<Contact> utilisateurs) {
                 utilisateurs.forEach(c -> annuaire.put(c.nomUtilisateur(), c.nomComplet()));
+            }
+
+            @Override
+            public void onDiscussion(Discussion d) {
+                if (d.groupe() != null) {
+                    d.groupe().membres().forEach(m -> annuaire.put(m.nomUtilisateur(), m.nomComplet()));
+                }
+            }
+
+            @Override
+            public void onPhoto(String nomUtilisateur, byte[] octets) {
+                photosRondes.keySet().removeIf(cle -> cle.startsWith(nomUtilisateur + "@"));
+                Image photo = octets.length == 0 ? null : new Image(new ByteArrayInputStream(octets));
+                if (photo == null || photo.isError()) photos.remove(nomUtilisateur);
+                else photos.put(nomUtilisateur, photo);
             }
 
             @Override
@@ -72,6 +117,13 @@ public class Navigation {
     /** Nom complet d'un utilisateur, ou son identifiant s'il est inconnu. */
     public String nomDe(String nomUtilisateur) {
         return annuaire.getOrDefault(nomUtilisateur, nomUtilisateur);
+    }
+
+    /** Photo de profil si l'utilisateur en a une, sinon ses initiales. */
+    public Image avatar(String nomUtilisateur, int taille) {
+        Image photo = photos.get(nomUtilisateur);
+        if (photo == null) return Textures.avatar(nomDe(nomUtilisateur), taille);
+        return photosRondes.computeIfAbsent(nomUtilisateur + "@" + taille, k -> Textures.rond(photo, taille));
     }
 
     public void definirServeur(String hote, int port) {
@@ -113,12 +165,16 @@ public class Navigation {
 
     public void allerConnexion() {
         moi = null;
+        photos.clear();
+        photosRondes.clear();
+        notifications.fermer();
         afficher(charger("connexion"));
     }
 
     public void allerPrincipal(Contact moi) {
         this.moi = moi;
         afficher(charger("principal"));
+        notifications.preparer();
     }
 
     private void afficher(Vue<?> vue) {

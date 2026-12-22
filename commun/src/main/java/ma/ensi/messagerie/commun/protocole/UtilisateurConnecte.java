@@ -10,7 +10,8 @@ public record UtilisateurConnecte(
         boolean enLigne,
         long connecteDepuis,
         String numeroTelephone,
-        boolean telephoneVerifie
+        boolean telephoneVerifie,
+        long versionPhoto
 ) implements Serializable {
 
     @Serial
@@ -20,6 +21,17 @@ public record UtilisateurConnecte(
         Objects.requireNonNull(nomUtilisateur, "nomUtilisateur");
         Objects.requireNonNull(nomComplet, "nomComplet");
         numeroTelephone = numeroTelephone == null ? "" : numeroTelephone;
+    }
+
+    public UtilisateurConnecte(String nomUtilisateur, String nomComplet, boolean enLigne, long connecteDepuis,
+                               String numeroTelephone, boolean telephoneVerifie) {
+        this(nomUtilisateur, nomComplet, enLigne, connecteDepuis, numeroTelephone, telephoneVerifie, 0L);
+    }
+
+    /** @param version change à chaque nouvelle photo de profil, 0 sans photo */
+    public UtilisateurConnecte avecPhoto(long version) {
+        return new UtilisateurConnecte(nomUtilisateur, nomComplet, enLigne, connecteDepuis, numeroTelephone,
+                telephoneVerifie, version);
     }
 
     public UtilisateurConnecte(String nomUtilisateur, String nomComplet, boolean enLigne, long connecteDepuis) {

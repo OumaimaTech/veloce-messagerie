@@ -1,5 +1,10 @@
 package ma.ensi.messagerie.commun.service;
 
+import ma.ensi.messagerie.commun.protocole.Commande;
+import ma.ensi.messagerie.commun.protocole.DonneesMessage;
+import ma.ensi.messagerie.commun.protocole.Reponse;
+import ma.ensi.messagerie.commun.protocole.ResumeConversation;
+import java.util.List;
 import ma.ensi.messagerie.commun.media.CanalMedia;
 import ma.ensi.messagerie.commun.protocole.TypeSignalAppel;
 
@@ -41,9 +46,31 @@ public interface ClientService extends AutoCloseable {
 
     EtatConnexion etatConnexion();
 
-    void envoyerMessage(String destinataire, String contenu) throws ServiceClientException;
+    /**
+     * Le serveur enregistre le message, puis le transmet tout de suite ou à la prochaine connexion du destinataire.
+     *
+     * @return le message enregistré, avec son identifiant et son statut (ENVOYE si le destinataire est hors ligne)
+     */
+    DonneesMessage envoyerMessage(String destinataire, String contenu) throws ServiceClientException;
 
     void marquerCommeLu(long idMessage) throws ServiceClientException;
+
+    /** Supprime un de ses messages pour les deux participants. */
+    void supprimerMessage(long idMessage) throws ServiceClientException;
+
+    /** Supprime un message pour soi seulement. */
+    void masquerMessage(long idMessage) throws ServiceClientException;
+
+    void marquerConversationLue(String contact) throws ServiceClientException;
+
+    /** Discussions déjà commencées, la plus récente en premier. */
+    List<ResumeConversation> conversations() throws ServiceClientException;
+
+    /** Messages d'une discussion, du plus ancien au plus récent ; avantId = 0 pour les derniers. */
+    List<DonneesMessage> historique(String contact, long avantId) throws ServiceClientException;
+
+    /** Exécute une action de la version 2 ; le champ utile de la réponse dépend de la commande. */
+    Reponse commander(Commande commande) throws ServiceClientException;
 
     void demanderListeConnectes() throws ServiceClientException;
 

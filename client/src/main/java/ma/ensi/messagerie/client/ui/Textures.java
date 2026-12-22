@@ -315,6 +315,18 @@ public final class Textures {
         return c.snapshot(sp, null);
     }
 
+    /** Photo recadrée dans un disque, à la place des initiales. */
+    public static Image rond(Image photo, int t) {
+        Canvas c = new Canvas(t, t);
+        GraphicsContext g = c.getGraphicsContext2D();
+        g.beginPath();
+        g.arc(t / 2.0, t / 2.0, t / 2.0, t / 2.0, 0, 360);
+        g.closePath();
+        g.clip();
+        g.drawImage(photo, 0, 0, t, t);
+        return transparent(c);
+    }
+
     public static Image avatar(String nom, int taille) {
         return AVATARS.computeIfAbsent(nom + "@" + taille, k -> dessinerAvatar(nom, taille));
     }

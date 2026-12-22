@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="4 - Serveur avec webhook" type="Application" factoryName="Application">
+    <option name="MAIN_CLASS_NAME" value="ma.ensi.messagerie.serveur.ServeurMain" />
+    <option name="VM_PARAMETERS" value="--enable-native-access=ALL-UNNAMED -Dmessagerie.webhook.url=http://localhost:8090/veloce" />
+    <module name="serveur" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

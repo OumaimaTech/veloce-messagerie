@@ -48,7 +48,7 @@ public class AppelEntrantControleur implements EcouteurFacade {
         this.appel = appel;
         this.stage = stage;
         String nomAppelant = nav.nomDe(appel.appelant());
-        avatar.setImage(Textures.avatar(nomAppelant, 240));
+        avatar.setImage(nav.avatar(appel.appelant(), 240));
         nom.setText(nomAppelant);
         type.setText(appel.video() ? "appel vidéo entrant" : "appel audio entrant");
         String[] etapes = {"ça sonne ·", "ça sonne · ·", "ça sonne · · ·"};

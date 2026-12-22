@@ -5,6 +5,7 @@ import ma.ensi.messagerie.messagerie.modele.Message;
 import ma.ensi.messagerie.messagerie.modele.PieceJointe;
 import ma.ensi.messagerie.messagerie.modele.StatutMessage;
 import ma.ensi.messagerie.messagerie.modele.Utilisateur;
+import ma.ensi.messagerie.messagerie.persistance.ActionsDao;
 import ma.ensi.messagerie.messagerie.persistance.ConnectionBDD;
 import ma.ensi.messagerie.messagerie.persistance.ConversationDaoImpl;
 import ma.ensi.messagerie.messagerie.persistance.IDAOConversation;
@@ -44,12 +45,19 @@ public class ServiceMessagerie {
     private final IDAOUtilisateur utilisateurs;
     private final IDAOConversation conversations;
     private final IDAOMessage messages;
+    private final ActionsDao actions;
 
     public ServiceMessagerie(ConnectionBDD base) {
         this.base = base;
         this.utilisateurs = new UtilisateurDaoImpl(base);
         this.conversations = new ConversationDaoImpl(base);
         this.messages = new MessageDaoImpl(base);
+        this.actions = new ActionsDao(base);
+    }
+
+    /** Reactions, etoiles, epingles, reglages, repertoire et photos. */
+    public ActionsDao actions() {
+        return actions;
     }
 
     // ------------------------------------------------------------------ utilisateurs
@@ -130,7 +138,7 @@ public class ServiceMessagerie {
         if (conversations.getById(id).isEmpty()) {
             return List.of();
         }
-        return messages.historique(id, TAILLE_PAGE, 0);
+        return messages.historique(id, a, TAILLE_PAGE, 0);
     }
 
     // ------------------------------------------------------------------ groupes (V2)
@@ -271,7 +279,7 @@ public class ServiceMessagerie {
         }
         return base.executer(c -> {
             exigerMembre(exigerConversation(conversationId), demandeur);
-            return messages.historique(conversationId, limite, avantId);
+            return messages.historique(conversationId, demandeur, limite, avantId);
         });
     }
 
@@ -306,7 +314,7 @@ public class ServiceMessagerie {
             List<Message> changes = new ArrayList<>();
             for (long id : messages.nonLus(conversationId, lecteur)) {
                 if (messages.avancerReception(id, lecteur, StatutMessage.LU)) {
-                    changes.add(messages.getById(id).orElseThrow());
+                    changes.add(messages.apercu(id).orElseThrow());
                 }
             }
             return changes;
@@ -323,8 +331,64 @@ public class ServiceMessagerie {
         return messages.statutPour(messageId, destinataire);
     }
 
+    /** Sans le contenu de la piece jointe : a preferer pour afficher ou transmettre un message. */
+    public Optional<Message> apercu(long messageId) {
+        return messages.apercu(messageId);
+    }
+
+    /**
+     * Enregistre un message dans une discussion a deux ou un groupe.
+     *
+     * @param pj         piece jointe, ou null
+     * @param supplement reponse, transfert ou contact partage
+     */
+    public Message envoyer(String expediteur, String conversationId, String contenu, PieceJointe pj,
+                           ActionsDao.Supplement supplement) {
+        return base.executer(c -> {
+            Conversation conv = exigerConversation(conversationId);
+            exigerMembre(conv, expediteur);
+            if (supplement.reponseA() != 0) {
+                boolean memeDiscussion = messages.apercu(supplement.reponseA())
+                        .filter(m -> m.getConversationId().equals(conversationId)).isPresent();
+                if (!memeDiscussion) {
+                    throw new ErreurMessagerie("Le message cite n'est pas dans cette discussion");
+                }
+            }
+            long id = enregistrer(conv, expediteur, contenu, pj).message().getId();
+            actions.completer(id, supplement);
+            return messages.apercu(id).orElseThrow();
+        });
+    }
+
     public Optional<Message> message(long messageId) {
         return messages.getById(messageId);
+    }
+
+    /**
+     * « Supprimer pour tout le monde » : reserve a l'expediteur.
+     *
+     * @return le message supprime, ou vide s'il est inconnu, deja supprime ou ecrit par quelqu'un d'autre
+     */
+    public Optional<Message> supprimerPourTous(long messageId, String demandeur) {
+        return base.executer(c -> {
+            Optional<Message> m = messages.getById(messageId);
+            if (m.isEmpty() || !m.get().getExpediteur().equals(demandeur) || !messages.supprimer(messageId)) {
+                return Optional.empty();
+            }
+            return messages.getById(messageId);
+        });
+    }
+
+    /** « Supprimer pour moi ». Faux si le message est inconnu ou si le demandeur n'est pas membre. */
+    public boolean supprimerPourMoi(long messageId, String demandeur) {
+        return base.executer(c -> {
+            Optional<Message> m = messages.getById(messageId);
+            if (m.isEmpty() || !exigerConversation(m.get().getConversationId()).estMembre(demandeur)) {
+                return false;
+            }
+            messages.masquer(messageId, demandeur);
+            return true;
+        });
     }
 
     // ------------------------------------------------------------------ outils internes
@@ -334,7 +398,7 @@ public class ServiceMessagerie {
             if (!messages.avancerReception(messageId, destinataire, statut)) {
                 return Optional.empty();
             }
-            return messages.getById(messageId);
+            return messages.apercu(messageId);
         });
     }
 

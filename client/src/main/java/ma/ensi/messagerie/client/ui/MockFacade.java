@@ -4,7 +4,14 @@ import ma.ensi.messagerie.client.facade.EcouteurFacade;
 import ma.ensi.messagerie.client.facade.FacadeClient;
 import ma.ensi.messagerie.client.facade.Contact;
 import ma.ensi.messagerie.client.facade.InfoAppel;
+import ma.ensi.messagerie.client.facade.Discussion;
 import ma.ensi.messagerie.client.facade.MessageChat;
+import ma.ensi.messagerie.commun.protocole.Commande;
+import ma.ensi.messagerie.commun.protocole.DetailsMessage;
+import ma.ensi.messagerie.commun.protocole.DonneesFichier;
+import ma.ensi.messagerie.commun.protocole.DonneesGroupe;
+import ma.ensi.messagerie.commun.protocole.DonneesPiece;
+import ma.ensi.messagerie.commun.protocole.UtilisateurConnecte;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -16,9 +23,12 @@ import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -27,6 +37,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
  * Faux serveur : simule des contacts, des réponses et des appels vidéo
@@ -50,6 +62,8 @@ public class MockFacade implements FacadeClient {
         return t;
     });
     private final List<Contact> contacts = new CopyOnWriteArrayList<>();
+    private final Map<String, MessageChat> messages = new ConcurrentHashMap<>();
+    private final Map<String, byte[]> fichiers = new ConcurrentHashMap<>();
     private final AtomicInteger compteur = new AtomicInteger();
     private final Random hasard = new Random();
 
@@ -117,12 +131,21 @@ public class MockFacade implements FacadeClient {
     }
 
     @Override
-    public MessageChat envoyerMessage(String destinataire, String texte) {
+    public MessageChat envoyer(String destinataire, String texte, DonneesFichier fichier, MessageChat reponseA,
+                               Contact contact) {
         int numero = compteur.incrementAndGet();
+        DetailsMessage details = new DetailsMessage(
+                fichier == null ? null : new DonneesPiece(fichier.nom(), fichier.type(), fichier.contenu().length),
+                reponseA == null ? 0 : 1, reponseA == null ? "" : reponseA.expediteur(),
+                reponseA == null ? "" : reponseA.resume(), contact == null ? "" : contact.nomUtilisateur(),
+                false, false, false, List.of());
+        String contenu = contact == null ? texte : contact.nomComplet();
         MessageChat local = new MessageChat("local-" + numero, moi, destinataire,
-                texte, Instant.now(), MessageChat.Statut.ENVOYE);
+                contenu, Instant.now(), MessageChat.Statut.ENVOYE, details);
         MessageChat m = new MessageChat("m" + numero, moi, destinataire,
-                texte, local.date(), MessageChat.Statut.ENVOYE);
+                contenu, local.date(), MessageChat.Statut.ENVOYE, details);
+        messages.put(m.id(), m);
+        if (fichier != null) fichiers.put(m.id(), fichier.contenu());
         executeur.schedule(() -> listener.onMessageConfirme(local.id(), m), 100, TimeUnit.MILLISECONDS);
         if (chercher(destinataire).map(Contact::enLigne).orElse(false)) {
             executeur.schedule(() -> listener.onStatutMessage(m.id(), MessageChat.Statut.LIVRE), 500, TimeUnit.MILLISECONDS);
@@ -135,7 +158,135 @@ public class MockFacade implements FacadeClient {
     }
 
     @Override
+    public void transferer(String messageId, List<String> conversations) {
+        MessageChat m = messages.get(messageId);
+        if (m == null) return;
+        for (String c : conversations) {
+            MessageChat copie = new MessageChat("m" + compteur.incrementAndGet(), moi, c, m.texte(), Instant.now(),
+                    MessageChat.Statut.ENVOYE, m.details());
+            messages.put(copie.id(), copie);
+            executeur.execute(() -> listener.onMessageEnvoye(copie));
+        }
+    }
+
+    @Override
+    public void reagir(String messageId, String emoji) {
+        modifier(messageId, d -> new DetailsMessage(d.piece(), d.reponseA(), d.auteurReponse(), d.extraitReponse(),
+                d.contact(), d.transfere(), d.epingle(), d.etoile(),
+                emoji.isEmpty() ? List.of() : List.of(new DetailsMessage.Reaction(moi, emoji))));
+    }
+
+    @Override
+    public void epingler(String messageId, boolean actif) {
+        modifier(messageId, d -> new DetailsMessage(d.piece(), d.reponseA(), d.auteurReponse(), d.extraitReponse(),
+                d.contact(), d.transfere(), actif, d.etoile(), d.reactions()));
+    }
+
+    @Override
+    public void etoiler(String messageId, boolean actif) {
+        modifier(messageId, d -> new DetailsMessage(d.piece(), d.reponseA(), d.auteurReponse(), d.extraitReponse(),
+                d.contact(), d.transfere(), d.epingle(), actif, d.reactions()));
+    }
+
+    private void modifier(String messageId, UnaryOperator<DetailsMessage> changement) {
+        MessageChat m = messages.computeIfPresent(messageId, (id, x) -> x.avecDetails(changement.apply(x.details())));
+        if (m != null) executeur.execute(() -> listener.onMessageModifie(m));
+    }
+
+    private CompletableFuture<List<MessageChat>> parmi(Predicate<MessageChat> filtre) {
+        return CompletableFuture.completedFuture(messages.values().stream().filter(filtre)
+                .sorted(Comparator.comparing(MessageChat::date).reversed()).toList());
+    }
+
+    @Override
+    public CompletableFuture<List<MessageChat>> messagesEpingles(String conversation) {
+        return parmi(m -> m.details().epingle() && m.conversation(moi).equals(conversation));
+    }
+
+    @Override
+    public CompletableFuture<List<MessageChat>> messagesImportants() {
+        return parmi(m -> m.details().etoile());
+    }
+
+    @Override
+    public CompletableFuture<List<MessageChat>> rechercher(String texte) {
+        return parmi(m -> m.texte().toLowerCase().contains(texte.toLowerCase()));
+    }
+
+    @Override
+    public CompletableFuture<byte[]> telecharger(String messageId) {
+        return CompletableFuture.completedFuture(fichiers.getOrDefault(messageId, new byte[0]));
+    }
+
+    @Override
+    public void creerGroupe(String nom, List<String> membres) {
+        Contact groupe = new Contact(Commande.PREFIXE_GROUPE + compteur.incrementAndGet(), nom, false);
+        List<UtilisateurConnecte> tous = new ArrayList<>(List.of(new UtilisateurConnecte(moi, "Moi", true, 0)));
+        membres.forEach(m -> chercher(m).ifPresent(c ->
+                tous.add(new UtilisateurConnecte(c.nomUtilisateur(), c.nomComplet(), c.enLigne(), 0))));
+        contacts.add(groupe);
+        executeur.execute(() -> {
+            listener.onListeUtilisateurs(List.copyOf(contacts));
+            listener.onDiscussion(new Discussion(groupe, false, false, new DonneesGroupe(moi, tous)));
+        });
+    }
+
+    @Override
+    public void modifierGroupe(String groupe, Commande.ActionGroupe action, String valeur) {
+        demoSeulement();
+    }
+
+    @Override
+    public void archiver(String conversation, boolean archivee) {
+    }
+
+    @Override
+    public void marquerNonLue(String conversation) {
+    }
+
+    @Override
+    public void viderConversation(String conversation) {
+        messages.values().removeIf(m -> m.conversation(moi).equals(conversation));
+    }
+
+    @Override
+    public void ajouterContact(String cle) {
+        demoSeulement();
+    }
+
+    @Override
+    public void retirerContact(String nomUtilisateur) {
+        demoSeulement();
+    }
+
+    @Override
+    public void changerPhoto(byte[] image) {
+        executeur.execute(() -> listener.onPhoto(moi, image));
+    }
+
+    private void demoSeulement() {
+        executeur.execute(() -> listener.onInformation("Disponible avec le vrai serveur, pas en mode démo."));
+    }
+
+    @Override
     public void marquerLu(String messageId) {
+    }
+
+    @Override
+    public void marquerConversationLue(String contact) {
+    }
+
+    @Override
+    public void supprimerPourMoi(String messageId) {
+    }
+
+    @Override
+    public void chargerPlusAncien(String contact, String avantMessageId) {
+    }
+
+    @Override
+    public void supprimerPourTous(String messageId) {
+        executeur.schedule(() -> listener.onMessageSupprime(messageId), 200, TimeUnit.MILLISECONDS);
     }
 
     @Override
@@ -148,7 +299,7 @@ public class MockFacade implements FacadeClient {
                         hier, MessageChat.Statut.LU),
                 new MessageChat("h2", utilisateur, contact, "Oui, je prends l'interface.",
                         hier.plusSeconds(60), MessageChat.Statut.LU));
-        executeur.execute(() -> listener.onHistorique(contact, anciens));
+        executeur.execute(() -> listener.onHistorique(contact, anciens, false));
     }
 
     @Override
@@ -218,8 +369,10 @@ public class MockFacade implements FacadeClient {
 
     private void recevoir(String expediteur, String texte) {
         if (moi == null) return;
-        listener.onMessageRecu(new MessageChat("m" + compteur.incrementAndGet(), expediteur, moi,
-                texte, Instant.now(), MessageChat.Statut.LIVRE));
+        MessageChat m = new MessageChat("m" + compteur.incrementAndGet(), expediteur, moi,
+                texte, Instant.now(), MessageChat.Statut.LIVRE);
+        messages.put(m.id(), m);
+        listener.onMessageRecu(m);
     }
 
     private void changerPresence() {

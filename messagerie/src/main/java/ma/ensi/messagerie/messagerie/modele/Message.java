@@ -19,14 +19,22 @@ public final class Message implements Serializable {
     private final Instant dateEnvoi;
     private StatutMessage statut;
     private final PieceJointe pieceJointe;
+    private final boolean supprime;
 
     public Message(long id, String conversationId, String expediteur, String contenu,
                    Instant dateEnvoi, StatutMessage statut, PieceJointe pieceJointe) {
+        this(id, conversationId, expediteur, contenu, dateEnvoi, statut, pieceJointe, false);
+    }
+
+    /** Un message supprime garde sa place dans la conversation, mais n'a plus de contenu. */
+    public Message(long id, String conversationId, String expediteur, String contenu,
+                   Instant dateEnvoi, StatutMessage statut, PieceJointe pieceJointe, boolean supprime) {
+        this.supprime = supprime;
         this.id = id;
         this.conversationId = Objects.requireNonNull(conversationId, "conversationId");
         this.expediteur = Utilisateur.verifierPseudo(expediteur);
         this.contenu = contenu == null ? "" : contenu.strip();
-        if (this.contenu.isEmpty() && pieceJointe == null) {
+        if (this.contenu.isEmpty() && pieceJointe == null && !supprime) {
             throw new IllegalArgumentException("Un message doit contenir du texte ou une piece jointe");
         }
         if (this.contenu.length() > LONGUEUR_MAX) {
@@ -85,6 +93,10 @@ public final class Message implements Serializable {
 
     public PieceJointe getPieceJointe() {
         return pieceJointe;
+    }
+
+    public boolean estSupprime() {
+        return supprime;
     }
 
     public boolean aPieceJointe() {

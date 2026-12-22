@@ -3,11 +3,13 @@ package ma.ensi.messagerie.client.ui;
 import ma.ensi.messagerie.client.facade.EcouteurFacade;
 import javafx.application.Platform;
 import ma.ensi.messagerie.client.facade.Contact;
+import ma.ensi.messagerie.client.facade.Discussion;
 import ma.ensi.messagerie.client.facade.InfoAppel;
 import ma.ensi.messagerie.client.facade.MessageChat;
 
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 
@@ -39,8 +41,16 @@ public class RelaisEvenements implements EcouteurFacade {
     @Override public void onListeUtilisateurs(List<Contact> u) { diffuser(l -> l.onListeUtilisateurs(u)); }
     @Override public void onMessageRecu(MessageChat m) { diffuser(l -> l.onMessageRecu(m)); }
     @Override public void onMessageConfirme(String id, MessageChat m) { diffuser(l -> l.onMessageConfirme(id, m)); }
-    @Override public void onHistorique(String c, List<MessageChat> m) { diffuser(l -> l.onHistorique(c, m)); }
+    @Override public void onHistorique(String c, List<MessageChat> m, boolean encore) { diffuser(l -> l.onHistorique(c, m, encore)); }
+    @Override public void onNonLus(String c, int n) { diffuser(l -> l.onNonLus(c, n)); }
     @Override public void onStatutMessage(String id, MessageChat.Statut s) { diffuser(l -> l.onStatutMessage(id, s)); }
+    @Override public void onMessageSupprime(String id) { diffuser(l -> l.onMessageSupprime(id)); }
+    @Override public void onMessageModifie(MessageChat m) { diffuser(l -> l.onMessageModifie(m)); }
+    @Override public void onMessageEnvoye(MessageChat m) { diffuser(l -> l.onMessageEnvoye(m)); }
+    @Override public void onDiscussion(Discussion d) { diffuser(l -> l.onDiscussion(d)); }
+    @Override public void onDiscussionSupprimee(String c) { diffuser(l -> l.onDiscussionSupprimee(c)); }
+    @Override public void onRepertoire(Set<String> noms) { diffuser(l -> l.onRepertoire(noms)); }
+    @Override public void onPhoto(String nom, byte[] image) { diffuser(l -> l.onPhoto(nom, image)); }
     @Override public void onAppelEntrant(InfoAppel a) { diffuser(l -> l.onAppelEntrant(a)); }
     @Override public void onAppelAccepte(InfoAppel a) { diffuser(l -> l.onAppelAccepte(a)); }
     @Override public void onAppelRefuse(InfoAppel a) { diffuser(l -> l.onAppelRefuse(a)); }

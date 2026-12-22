@@ -1,22 +1,42 @@
 # ⚡ Veloce
 
-Application de messagerie pour ordinateur, en Java : discussions en temps réel, appels audio et appels vidéo.
+Application de messagerie pour ordinateur, en Java : discussions en temps réel, groupes, partage de fichiers, appels audio et appels vidéo.
 
 ![Une discussion dans Veloce](docs/captures/4-chat.png)
 
 ## Fonctionnalités
 
-- Inscription et connexion par numéro de téléphone
+**Discuter**
 - Messages en temps réel, statut en ligne et indicateur « en train d'écrire »
-- Historique conservé dans une base SQLite
+- Réponses, transferts, réactions et messages épinglés ou favoris
+- Messages vocaux, pièces jointes et partage de contacts
+- Groupes, recherche et discussions archivées
+
+**Appeler**
 - Appels audio et vidéo, avec coupure du micro et de la caméra
+
+**Personnaliser**
+- Photo de profil, contacts et notifications sur le bureau
+
+| Accueil | Appel vidéo |
+|---|---|
+| ![Écran d'accueil](docs/captures/3-accueil.png) | ![Appel vidéo, avec des images de test](docs/captures/6-appel-video.png) |
+
+*Captures réalisées en mode démo, avec des comptes et des images fictifs.*
+
+## Versions
+
+| Version | Contenu |
+|---|---|
+| [v2.0](https://github.com/OumaimaTech/veloce-messagerie/tree/v2.0) | Groupes, fichiers, messages vocaux, réactions, recherche, notifications |
+| [v1.0](https://github.com/OumaimaTech/veloce-messagerie/tree/v1.0) | Messagerie en temps réel, appels audio et vidéo |
 
 ## Lancer Veloce
 
 Il faut un JDK 21 ou plus récent.
 
 ```sh
-git clone --branch v1.0 https://github.com/OumaimaTech/veloce-messagerie.git
+git clone https://github.com/OumaimaTech/veloce-messagerie.git
 cd veloce-messagerie
 java Veloce.java
 ```
@@ -42,7 +62,7 @@ Les ports TCP 5910 (messages), 5911 (audio) et 5912 (vidéo) doivent être ouver
 
 ## Tests
 
-`./mvnw clean verify` (ou `.\mvnw.cmd clean verify` sous Windows) lance les 137 tests automatisés.
+`./mvnw clean verify` (ou `.\mvnw.cmd clean verify` sous Windows) lance les 160 tests automatisés.
 
 ## Architecture
 

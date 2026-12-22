@@ -90,7 +90,7 @@ public class ClientReseau implements AutoCloseable {
             ObjectOutputStream fluxSortie = new ObjectOutputStream(nouvelle.getOutputStream());
             fluxSortie.flush();
             ObjectInputStream fluxEntree = new ObjectInputStream(nouvelle.getInputStream());
-            fluxEntree.setObjectInputFilter(FiltreDeserialisation.creer());
+            fluxEntree.setObjectInputFilter(FiltreDeserialisation.creer(() -> true));
             nouvelle.setSoTimeout(delaiLectureMs);
 
             socket = nouvelle;
@@ -115,6 +115,7 @@ public class ClientReseau implements AutoCloseable {
             if (!connecte.get() || flux == null) {
                 throw new IOException("Client non connecte");
             }
+            flux.reset();
             flux.writeObject(requete);
             flux.flush();
         } catch (IOException e) {

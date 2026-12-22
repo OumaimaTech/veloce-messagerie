@@ -3,6 +3,7 @@ package ma.ensi.messagerie.commun.service;
 import ma.ensi.messagerie.commun.protocole.CodeErreur;
 import ma.ensi.messagerie.commun.protocole.DonneesMessage;
 import ma.ensi.messagerie.commun.protocole.DonneesSignalAppel;
+import ma.ensi.messagerie.commun.protocole.ResumeConversation;
 import ma.ensi.messagerie.commun.protocole.UtilisateurConnecte;
 
 import java.util.List;
@@ -25,6 +26,21 @@ public interface ClientListener {
     }
 
     default void onMessageLu(long idMessage) {
+    }
+
+    /** L'autre participant a supprimé un message qu'il avait envoyé. */
+    default void onMessageSupprime(long idMessage) {
+    }
+
+    /** Réaction ou épinglage par un autre membre. */
+    default void onMessageModifie(DonneesMessage message) {
+    }
+
+    /** Groupe créé, renommé, ou dont les membres ont changé. */
+    default void onConversationModifiee(ResumeConversation conversation) {
+    }
+
+    default void onConversationSupprimee(String conversation) {
     }
 
     default void onListeConnectes(List<UtilisateurConnecte> connectes) {

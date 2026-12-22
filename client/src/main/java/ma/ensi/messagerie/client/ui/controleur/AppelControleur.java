@@ -84,7 +84,7 @@ public class AppelControleur implements EcouteurFacade {
         String autre = nav.nomDe(appel.autre(nav.moi().nomUtilisateur()));
         nom.setText(autre);
         nomAudio.setText(autre);
-        avatar.setImage(Textures.avatar(autre, 320));
+        avatar.setImage(nav.avatar(appel.autre(nav.moi().nomUtilisateur()), 320));
 
         boolean video = appel.video() && nav.service().videoDisponible();
         if (appel.video() && !video) mentionAppel.setText("vidéo pas encore disponible · appel en audio");

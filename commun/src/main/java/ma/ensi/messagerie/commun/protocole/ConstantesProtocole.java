@@ -4,6 +4,11 @@ public final class ConstantesProtocole {
 
     public static final int VERSION_PROTOCOLE = 1;
     public static final int TAILLE_MAX_CONTENU = 4000;
+    public static final int TAILLE_PAGE_HISTORIQUE = 50;
+    public static final int TAILLE_MAX_FICHIER = 10 * 1024 * 1024;
+    public static final int TAILLE_MAX_PHOTO_PROFIL = 300 * 1024;
+    /** Un fichier met plus longtemps à passer qu'un message. */
+    public static final long DELAI_FICHIER_MS = 60_000L;
     public static final int TAILLE_MAX_DONNEES = 65_536;
     public static final int DELAI_CONNEXION_MS = 5_000;
     public static final int DELAI_LECTURE_MS = 45_000;

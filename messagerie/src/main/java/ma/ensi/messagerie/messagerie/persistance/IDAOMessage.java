@@ -10,7 +10,13 @@ import java.util.Optional;
 public interface IDAOMessage {
     void ajouter(Message message, Collection<String> destinataires);
     Optional<Message> getById(long id);
-    List<Message> historique(String conversationId, int limite, long avantId);
+    /** Comme {@link #getById}, sans le contenu de la piece jointe. */
+    Optional<Message> apercu(long id);
+    /** Sans les messages que ce lecteur a supprimes pour lui. */
+    List<Message> historique(String conversationId, String lecteur, int limite, long avantId);
+    /** Efface le contenu et la piece jointe. Faux si le message l'etait deja. */
+    boolean supprimer(long messageId);
+    void masquer(long messageId, String pseudo);
     int compter(String conversationId);
 
     List<Message> enAttente(String destinataire);

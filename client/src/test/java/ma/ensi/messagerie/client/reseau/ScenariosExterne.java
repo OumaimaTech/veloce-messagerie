@@ -498,7 +498,7 @@ final class ScenariosExterne {
     }
 
     private static void executerExtMsg02(String hote, int port) {
-        executer("EXT-MSG-02", "Messages invalides, destinataires inconnu, hors ligne et soi-meme", () -> {
+        executer("EXT-MSG-02", "Messages invalides, destinataire inconnu et soi-meme, message garde hors ligne", () -> {
             String nomA = nomUnique("ahlam");
             String nomB = nomUnique("karim");
             String nomD = nomUnique("horsligne");
@@ -531,8 +531,8 @@ final class ScenariosExterne {
                         () -> a.envoyerMessage(" " + nomA.toUpperCase(Locale.ROOT) + " ", "Note personnelle"));
                 attendreErreur(CodeErreur.DESTINATAIRE_INTROUVABLE,
                         () -> a.envoyerMessage(inconnu, "Bonjour"));
-                attendreErreur(CodeErreur.DESTINATAIRE_HORS_LIGNE,
-                        () -> a.envoyerMessage(nomD, "Bonjour"));
+                verifier(DonneesMessage.STATUT_ENVOYE.equals(a.envoyerMessage(nomD, "Bonjour").statut()),
+                        "message garde pour plus tard");
                 verifier(clientA.estAuthentifie(), "client A toujours authentifie");
                 aucunEvenement(ecouteurA.livres, 200L, "aucun accuse de livraison");
                 aucunEvenement(ecouteurB.messages, 150L, "aucun message transmis a B");
